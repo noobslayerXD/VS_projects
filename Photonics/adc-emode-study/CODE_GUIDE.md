@@ -8,7 +8,7 @@ every design decision behind them. It describes the code as it is in this folder
 | `adc_study.py` | The study itself: parameters, physics formulas, the checks on mode fields and the saved field files, and one method per step. |
 | `solver_emode.py` | The only file that talks to EMode. Builds each cross-section and runs the mode solver. |
 | `plots.py` | The 13 study figures in `results_emode/`. |
-| `report_figures.py` | The four report figures and the rows of Table 1, and the numbers quoted in the report text. |
+| `report_figures.py` | The four report figures, the rows of Tables 1 and 2, and the numbers quoted in the report text. |
 
 EMode2D is the only solver, so the command line has no solver option.
 Lengths are in nm everywhere unless a name says otherwise (`_um`, `_per_um`, `_dB`).
@@ -22,7 +22,7 @@ The scripts pass ruff and Pylance's type checks; section 8 says how to run them.
 adc_study.py  ──calls──▶  solver_emode.py  ──▶  EMode2D (FDM mode solver)
      │                          │
      │ every solve is cached    └─ returns n_eff, TE fraction, and (for the mode
-     ▼                             steps) the fields Ex, Ey, each mode at 1 W
+     ▼                             steps) the fields Ex, Ey, Hx, Hy, each mode at 1 W
 results_emode/
    cache.json        every solved cross-section (keyed by geometry and settings)
    results.json      the results of every step
@@ -31,7 +31,7 @@ results_emode/
      │
      ├──▶ plots.py           → results_emode/fig1 … fig13 (PNG)
      └──▶ report_figures.py  → ../mdm-design-study/figures/report_*.pdf
-                               ../mdm-design-study/generated/table_designs.tex
+                               ../mdm-design-study/generated/table_designs.tex, table_robust.tex
 ```
 
 Design decisions in this layout:
@@ -45,8 +45,9 @@ Design decisions in this layout:
 - **Figures never need EMode.** `python adc_study.py --steps plots` and
   `python report_figures.py` read only `results.json` and `modes/*.npz`.
 - **EMode's results are used as EMode gives them.** EMode scales every mode to carry 1 W,
-  so the study reads only Ex and Ey and never rescales a mode. EMode is the only solver,
-  so there is no solver option on the command line and no solver name in the cache keys.
+  so the study never rescales a mode. It reads E and H: E for the fits, E and H for the
+  mode expansion. EMode is the only solver, so there is no solver option on the command
+  line and no solver name in the cache keys.
 - **The field maths is plain numpy** (the mode-field functions in `adc_study.py`), and the
   figure scripts read the saved fields with its `load_modes`, without EMode.
 
@@ -61,14 +62,16 @@ Design decisions in this layout:
 | Platform | 220 nm silicon, SiO2 above and below, λ = 1550 nm, TE | Standard silicon photonics. Oxide on both sides makes the cross-section symmetric top to bottom, which prevents TE–TM hybridisation. | `EModeSolver(h_si=220, core="Si", clad="SiO2")`, `CFG["wavelength"]` |
 | Couplers | TE0→TE1 and TE0→TE2 | The first two stages of a cascaded ADC mode multiplexer (Dai et al. 2013 layout). | `CFG["couplers"]` |
 | Gap | 200 nm, fixed | A conventional gap, and the smallest feature allowed in the study. Fixing it means any gain comes from the access width alone. | `CFG["gap"]` |
-| Access widths | 320, 360, 400, 440, 480 nm | The design variable. 480 nm is near the single-mode limit: the access TE1 mode becomes guided between 460 and 480 nm. The lower end was expected to be set by confinement and bend loss. | `CFG["access_widths"]` |
+| Access widths | 280, 320, 360, 400, 440, 480 nm | The design variable. The access TE1 mode reaches cutoff near 440 nm (n_eff 1.4450 against 1.444 for the oxide) and is weakly guided at 460 and 480 nm, so the two widest are not strictly single-mode. 280 nm was added to find where bend loss starts to matter. | `CFG["access_widths"]` |
 | Baseline access width | 400 nm | The conventional value used by Dai et al. 2013 and Wang et al. 2022, so the benchmarks and the mesh check use it. | `CFG["baseline"]` |
-| Bus width | W*, the bus width of minimum supermode splitting | Found by scanning the bus width through the anticrossing. Isolated phase matching (W_iso) is only the starting guess. The mode fields later show W* sits 1.4 to 12 nm wider than true phase matching (W_pm). | `Study.anticrossing`, `step_design` |
+| Bus width | W_pm, where the upper supermode is an even mixture of the two strip modes (from the fields) | The index-based steps use W*, the bus width of minimum supermode splitting, found by scanning the bus width through the anticrossing (W_iso is the starting guess). The fields show W* sits 1.4 to 12 nm wider than W_pm, so the couplers are rebuilt at W_pm (`matched`); W_iso is checked as an alternative (`iso`). | `Study.anticrossing`, `step_matched`, `step_iso` |
 | Fabrication error | Every waveguide ΔW wider, centre lines fixed, so the gap shrinks by ΔW | A lithography or etch bias moves every sidewall by ΔW/2. | `step_tolerance`, `step_modes`, `step_matched` |
+| Other errors | One waveguide wrong (access or bus alone, ±10 nm), silicon thickness ±10 nm | Narrow and wide lines need not get the same bias, and the silicon thickness varies too. | `step_split`, `step_thickness` |
 | Coupler length under error | Kept at the nominal L_c | A fabricated coupler cannot change its length. | `conversion(..., d["Lc"], ...)` |
-| Tolerance criterion | Largest \|ΔW\| with unconverted power 1 − η ≤ −15 dB, for both signs | −15 dB means about 97 % of the light reaches the intended mode. | `CFG["residual_limit_dB"]`, `symmetric_tolerance` |
+| Tolerance criterion | Largest \|ΔW\| with unconverted power 1 − η ≤ −15 dB, for both signs | −15 dB is 3 % of the power, 0.14 dB of excess loss. To first order the tolerance scales with √(1 − η): at −20 dB every tolerance is 0.56 times smaller, and the ratio between two designs is unchanged. | `CFG["residual_limit_dB"]`, `symmetric_tolerance` |
 | Width errors solved | ±10 and ±20 nm (plus 0) | About 4 and 8 times the 2.6 nm wafer-scale non-uniformity, so the range also covers a systematic process bias. | `CFG["width_errors"]` |
 | Wavelengths | 1500, 1530, 1550, 1565, 1600 nm; C-band 1530–1565 nm | The C-band edges, the design wavelength, and 50 nm beyond on each side. | `CFG["wavelengths"]`, `CFG["c_band"]` |
+| Width tolerance over the C-band | 1530, 1550, 1565 nm × ΔW = 0, ±10 nm (plus the ±5 nm points at 1550 nm) | A coupler must meet the criterion across the band, not only at 1550 nm. | `step_band`, `CFG["band_wavelengths"]`, `CFG["band_errors"]` |
 | Bend radii | 3, 5, 10 µm | A tight, a typical and a relaxed S-bend radius for the access waveguide. | `CFG["bend_radii"]` |
 
 ### 2.2 The numerical method
@@ -76,7 +79,8 @@ Design decisions in this layout:
 | Decision | Value | Why | Where |
 | --- | --- | --- | --- |
 | Solver | EMode2D finite-difference mode solver (FDM), 2D cross-sections only | Runs on an EMode2D licence; the study needs only effective indices and fields of cross-sections. | `solver_emode.py` |
-| Grid | 10 nm in x and y | Checked by mesh convergence at 40, 20 and 10 nm: L_c changes by 0.4 % from 20 to 10 nm. | `CFG["resolution"]`, `CFG["convergence_resolutions"]` |
+| Grid | 10 nm in x and y | Checked by mesh convergence at 40, 20 and 10 nm for the 400 nm coupler (L_c changes by 0.4 % from 20 to 10 nm), and at 20, 10 and 5 nm for the four corner couplers (narrowest and widest access, both couplers) in every quantity the conclusions use. | `CFG["resolution"]`, `CFG["convergence_resolutions"]`, `step_converge` |
+| Sub-pixel averaging | On (`subpixel_avg=True`) | EMode averages the permittivity in cells a wall crosses, so a wall between grid lines (the ±2.5 nm wall moves of a ±5 nm error) changes the result smoothly instead of in steps. | `_straight` |
 | Window | 1.5 µm of oxide beside the outermost strips, 1 µm above and below the silicon | Far enough that the walls do not distort the modes: less than 0.02 % of any mode's field lies within 300 nm of the walls. | `side_margin`, `vert_margin`, `edge_fraction` |
 | Window size | Rounded up to an even number of 10 nm cells | EMode would grow the window itself (extra cells at the top), moving the structure off centre. Rounding first keeps the geometry exactly as asked. | `EModeSolver._even` |
 | Boundaries | `"00"`: plain walls on all four sides, no symmetry fold | The asymmetric coupler has no vertical mirror plane, and the TM benchmark needs TM modes, which a fold would remove. Setting it also turns off EMode's `'auto'` default. | `_straight` |
@@ -86,7 +90,7 @@ Design decisions in this layout:
 | Anticrossing fit | Δn_s² = Δn_min² + c²(W − W*)², fitted as a parabola in Δn_s² | This is the exact two-mode form, so a quadratic fit in Δn_s² gives Δn_min, W* and c directly. | `Study.anticrossing` |
 | Scan | ±30 nm around the guess in 10 nm steps, re-centred until W* is in the middle | The scan points sit on a 10 nm grid, so different scans reuse each other's cached solves. | `CFG["scan_half_range"]`, `CFG["scan_step"]` |
 | Smooth curves n_eff(W) | PCHIP interpolation through the width sweep | Shape-preserving: no overshoot between points, and smooth derivatives for the slopes S = dn_eff/dW. The phase-matching width W_iso is also found on this curve. | `Study._curves`, `width_at_index` |
-| Fits over ΔW and λ | Quadratic fits of Δn_min and Δn_det through the solved points; tolerance searched on a 0.25 nm grid | Five solved points per curve; a quadratic captures the curvature (negative errors detune faster) without overfitting. | `step_tolerance`, `step_wavelength`, `step_matched` |
+| Fits over ΔW and λ | Quadratic fits of Δn_min and Δn_det through the solved points (in ΔW and λ together, with the cross term, for the C-band); tolerance read on a 0.01 nm grid with the −15 dB crossing interpolated | Three to five solved points per curve; a quadratic captures the curvature (negative errors detune faster) without overfitting. Reading the crossing between grid points avoids rounding every tolerance down to a step. | `fit_tolerance`, `tolerance_sides`, `step_band` |
 | First-order estimate | Constant coupling, detuning (S_a − S_m)ΔW: ΔW_tol ≈ 0.18 Δn_min/\|S_a − S_m\| | An analytic check on the re-solved tolerance; it always overestimates. | `step_design` |
 | Materials | EMode's database Si and SiO2 (dispersive); constant 3.455 and 1.445 for the Dai benchmark | The database gives the real dispersion for the wavelength sweep. Dai et al. used constant indices, so the benchmark does too. | `_materials`, `DAI_2013` |
 | Bends | Cylindrical bend solver, PML on the outer, top and bottom walls, horizontal mirror fold | Follows EMode's bend examples. The window reaches 0.5 µm past the radiation caustic. | `bend_loss` |
@@ -96,14 +100,17 @@ Design decisions in this layout:
 | Decision | Value | Why | Where |
 | --- | --- | --- | --- |
 | Same grid | The coupler and each strip alone are solved in the coupler's window | Their fields can then be compared point by point. | `frame=` in `mode_fields` |
-| Normalisation | Each mode as EMode gives it: scaled to carry 1 W, ½ Re ∫ (E × H*)·ẑ dA = 1 W | So the fitted amplitudes squared are powers. EMode already does it, so the study reads only Ex and Ey. | `mode_fields`, `decompose` |
+| Normalisation | Each mode as EMode gives it: scaled to carry 1 W, ½ Re ∫ (E × H*)·ẑ dA = 1 W | So the fitted amplitudes squared are powers. EMode already does it, so the study never rescales a mode. | `mode_fields`, `decompose` |
 | Two-mode fit | Least squares of each supermode on the two strip modes, using their overlap (Gram) matrix | The strip modes overlap, so they are not orthogonal; projecting on each separately would count the overlap twice. | `decompose` |
 | Checks | Access share s, residual, Δn_s, phase signs, TE fraction, edge fraction, tail at the bus | Each one tests an assumption of the two-mode model or of the window. | `_solve_mode_set`, `_mode_row` |
+| Third-mode test | Each supermode also fitted with every guided mode of both strips (TE and TM) | If a third mode took part, the residual would drop when it joins the fit; if the residual stays, it is the distortion of each strip's mode by its neighbour. | `decompose_many`, `_solve_mode_set` |
+| Mode expansion | The isolated access mode launched into the coupler section, expanded over all its modes (E and H), propagated over L_pm and read back on the two strip modes | An independent check of the two-mode formula (eq. 2): it uses every mode of the section, their real fields and their non-orthogonality. EME itself needs an EMode3D licence, so the expansion is done in numpy on the EMode2D fields. | `expansion`, `eta_expansion`, `step_matched` |
 | Width errors with fields | ΔW = 0, ±10 nm | Brackets every tolerance found (at most 8 nm) and shows how the mixture shifts. | `CFG["mode_errors"]` |
-| Saved fields | Ex and Ey only, cropped to 600 nm of cladding around the strips, float32 | About 1 MB per set at 10 nm; E is all the figures and later checks need. | `CFG["mode_crop"]`, `save_modes` |
+| Saved fields | Ex and Ey only, cropped to 600 nm of cladding around the strips, float32 | About 1 MB per set at 10 nm; E is all the figures need. H is used during the solve (expansion) and not saved. | `CFG["mode_crop"]`, `save_modes` |
 | Phase convention | Access mode: Ex > 0 at the centre of its strip. Bus mode: Ex > 0 in the lobe next to the gap. Supermodes: access part in phase with the access mode | Fixes the arbitrary sign of each eigenmode, so the sign of the bus lobe shows in-phase (+) or anti-phase (−). | `_solve_mode_set` |
 | W_pm estimate | W* minus the detuning seen in the fields over the bus slope: W_pm = W* − Δn_det/S_m | Moving only the bus width by δ changes the detuning by S_m δ. | `_mode_row` |
-| Matched rebuild | Bus at W_pm, checked to give s = 0.5 ± 0.02 (corrected at most twice); solved at ΔW = 0, ±5, ±10 nm | A direct test that the index-based tolerances hold for a phase-matched coupler. ±10 nm covers every tolerance found. | `step_matched`, `CFG["matched_errors"]` |
+| Matched rebuild | Bus at W_pm, checked to give s = 0.5 ± 0.02 (corrected at most twice); solved at ΔW = 0, ±5, ±10 nm | These are the designs of the report. ±10 nm covers every tolerance found. | `step_matched`, `CFG["matched_errors"]` |
+| Robustness | Bus at W_iso; access or bus alone ±10 nm; thickness ±10 nm; the C-band with ΔW; all at the length L_pm of the W_pm coupler (L at W_iso for the `iso` coupler) | Each one changes one assumption of the headline tolerance. | `step_iso`, `step_split`, `step_thickness`, `step_band` |
 
 ### 2.4 The figures
 
@@ -131,12 +138,14 @@ conventions it relies on (checked against the EMode 1.0.8 documentation):
   `reset(kind='all')` and gives every setting again;
 - in a bend, `bend_radius` is measured at the window centre, and EMode's n_eff and loss
   refer to that radius;
-- every mode EMode returns is scaled to carry 1 W, ½ Re ∫ (E × H*)·ẑ dA = 1 W.
+- every mode EMode returns is scaled to carry 1 W, ½ Re ∫ (E × H*)·ẑ dA = 1 W;
+- `subpixel_avg` averages the permittivity at shape boundaries, so a wall between grid
+  lines changes the result smoothly.
 
 ### `class EModeSolver`
 
-The study's only solver. The study calls `modes`, `mode_fields` and `bend_loss`, and
-`describe` and `close`.
+The study's only solver. The study calls `modes`, `mode_fields`, `bend_loss` and
+`clad_index`, and `describe` and `close`.
 
 #### `__init__(resolution=10, h_si=220, side_margin=1500, vert_margin=1000, core="Si", clad="SiO2", simulation_name="adc_study", save_path=".", verbose=False)`
 Stores the grid step, silicon thickness, window margins and material names, sets
@@ -186,8 +195,9 @@ coupler's two strips as the frame while solving only one of them puts that strip
 coupler's grid, so their fields can be compared point by point.
 
 It reads the grid with `get_grid()` (EMode's `Grid`: the cell-centre x and y) and the
-fields with `get_fields(['Ex', 'Ey'])` (EMode's `Field`: an array [field, mode, x, y] and
-its `field_names`), because reading x, y or fields through `get()` is deprecated. The
+fields with `get_fields(['Ex', 'Ey', 'Hx', 'Hy'])` (EMode's `Field`: an array
+[field, mode, x, y] and its `field_names`), because reading x, y or fields through `get()`
+is deprecated. The
 EMode package types every call's result as one union of dict, text, number, list, plot and
 `None`, so the two results are declared `Grid` and `Field` with `cast`; the type names are
 quoted, so nothing is looked up at run time. Coordinates are returned in the caller's
@@ -195,8 +205,9 @@ frame: x shifted back by the centring shift, y shifted so the silicon runs from 
 +h_si/2 (`np.real`: EMode's Variable Descriptions list the cell centres as complex arrays,
 which are real without a PML). If the field array is not [field, mode, x, y] for the modes
 found on this grid, it stops with an error that names the shape, rather than guessing a
-layout. Ex and Ey are sorted like the indices and returned as EMode gives them, each mode
-scaled to carry 1 W; H is not read, since nothing needs it.
+layout. Ex, Ey, Hx and Hy are sorted like the indices and returned as EMode gives them,
+each mode scaled to carry 1 W, with E and H of one mode sharing one phase. H is needed by
+the mode expansion (`expansion` in `adc_study.py`).
 
 #### `_straight(cores, wavelength, num_modes, frame=None)`
 Builds and solves a straight cross-section:
@@ -208,8 +219,8 @@ Builds and solves a straight cross-section:
    number of cells. Window height = silicon thickness + twice `vert_margin`, also even.
 3. `reset(kind='all')`, then `settings(...)` with the wavelength, the x and y resolution,
    the window size, the number of modes, `boundary_condition='00'`, oxide as the
-   background material, and `max_effective_index=0` (EMode then starts its search from
-   the highest index in the window).
+   background material, `subpixel_avg=True` and `max_effective_index=0` (EMode then
+   starts its search from the highest index in the window).
 4. One `shape` per strip, centred at mid-height of the window, then `FDM()`.
 5. Reads `effective_index` and `TE_fraction` (a power fraction, 0 to 1), and records the
    window and the boundary condition EMode reports back in `last`.
@@ -223,8 +234,7 @@ the straight strip's TE0 index, which `step_bend` passes in.
 
 - The centre of curvature is to the west, so the bend radiates east. The radiation
   caustic lies about `radius·(n_eff/n_clad − 1)` outside the core, with n_clad from
-  EMode's `refractive_index(material=clad, wavelength=...)`, which returns
-  [n_x, n_y, n_z] (the first is used). The east side of the
+  `clad_index`. The east side of the
   window reaches 0.5 µm past it (or the normal margin, if that is larger) before a
   1.5 µm PML. The west side gets the normal margin. Top and bottom get 1 µm of oxide plus
   a 1 µm PML.
@@ -247,6 +257,11 @@ the straight strip's TE0 index, which `step_bend` passes in.
   their reference from the window centre to the core. The loss of a 90° bend is then
   `loss_dB_per_m·(π/2)·radius`.
 
+#### `clad_index(wavelength)`
+The cladding's refractive index: EMode's `refractive_index(material=clad, wavelength=...)`,
+which returns [n_x, n_y, n_z] (the first is used), or the constant cladding index when
+`fixed_indices` is set. Used by `bend_loss` and stored by `step_sweep`.
+
 #### `describe()`
 One line with EMode's version and the details of the last solve, printed by the
 `check` step.
@@ -261,19 +276,24 @@ Closes the EMode session, which saves `adc_study.eph` in `save_path`.
 ### Module-level settings
 
 - **`CFG`**: every study parameter (see section 2): wavelength, gap, access widths,
-  baseline, the isolated-strip sweeps (access 280–520 nm in 20 nm steps, bus 600–1700 nm
+  baseline, the isolated-strip sweeps (access 240–520 nm in 20 nm steps, bus 600–1700 nm
   in 50 nm steps), the anticrossing scan (±30 nm, 10 nm steps), width errors,
-  wavelengths, C-band, the −15 dB limit, bend radii, grid and convergence grids, modes
-  per solve, couplers, mode-field errors, field crop and matched errors. The sweeps
-  extend beyond the access widths and the bus widths used (686 to 1507 nm), so slopes
-  and phase matching are never read off at the end of a curve.
+  wavelengths, C-band, the −15 dB limit, the 0.01 nm step on which tolerances are read,
+  bend radii, grid and convergence grids, modes per solve, couplers, mode-field errors,
+  field crop, matched errors, and the settings of the robustness steps (`split_errors`,
+  `thickness_errors`, `band_wavelengths`, `band_errors`, `converge_designs`,
+  `converge_resolutions`). The sweeps extend beyond the access widths and the bus widths
+  used, so slopes and phase matching are never read off at the end of a curve.
 - **`QUICK`**: coarse settings for a first look (three access widths, ±10 nm errors,
-  three wavelengths, coarser sweeps, ±20 nm scans, 20 nm grid).
+  three wavelengths, coarser sweeps, ±20 nm scans, 20 nm grid, one coupler on 40 and
+  20 nm grids for `converge`).
 - Both are declared `dict[str, Any]`. Their values mix numbers, lists and tuples. Without
   the declaration Pylance gives every value one combined type, and then rejects
   `cfg["resolution"]` as the solver's grid step and the list of floats that `--access`
   stores in `cfg["access_widths"]`.
 - **`N_GUIDED = 1.46`**: modes with lower n_eff are not counted as guided (oxide is 1.444).
+  The margin also drops weakly guided modes near cutoff, so `step_sweep` keeps the second
+  TE mode without this threshold (`TE1_any`) to show where the access TE1 mode is cut off.
 - **`WANG_2022`**: the conventional TE0→TE1 coupler of Wang et al. (400 nm access, 200 nm
   gap, L_c 17.0 µm; 820 nm is the bus of their corrugated coupler).
 - **`DAI_2013`**: the TM0→TM1 coupler of Dai et al. (400 nm access, 300 nm gap, 1020 nm
@@ -303,17 +323,43 @@ for `full_output`.
 The contents of a JSON file, or an empty dict if the file does not exist yet. The file is
 opened in a `with` block, so it is closed as soon as it has been read.
 
+#### `tolerance_sides(dw, residual_dB, limit_dB)`
+The error range (lo, hi) around ΔW = 0 inside which the residual stays at or below the
+limit. On each side it walks outward from 0 to the first point above the limit and
+interpolates the crossing linearly between that point and the one before, so the result
+is not rounded to the spacing of `dw`. A side that never crosses ends at the end of `dw`;
+a residual already above the limit at 0 gives 0.
+
 #### `symmetric_tolerance(dw, residual_dB, limit_dB)`
-Steps through |ΔW| in increasing order and returns the largest value for which every
-point with |ΔW| at most that value, negative and positive, is within the limit. So the
-tolerance is ±ΔW: the whole interval passes, not just its ends.
+`min(−lo, hi)` from `tolerance_sides`: the largest ±ΔW for which the whole interval
+passes, not just its ends. For a one-sided `dw` (ΔW ≥ 0 only, the first-order estimate)
+it is `hi`.
+
+#### `fit_tolerance(x, pts, length, wavelength, limit_dB, step, keep_every=10)`
+Quadratic fits of Δn_min and Δn_det over the errors `x` of the solved points, the
+unconverted power 1 − η of a coupler of the given length on a grid of `step` nm, and the
+tolerance read from it. Returns the fit coefficients, the curve (every 10th point, so
+`results.json` stays small), `tol`, `tol_lo`, `tol_hi` and `tol_is_lower_bound`. Used by
+the `tolerance` step (index model) and by every field-based step.
+
+#### `tolerance_from_points(dw, unconverted, limit_dB)`
+The (lo, hi) range read from solved points alone, with no coupled-mode model: √(1 − η)
+grows about linearly with |ΔW| away from its floor, so it is interpolated (PCHIP) on
+each side of ΔW = 0 and the crossing of 10^(limit/20) is found. Used for the mode
+expansion, which gives η only at the solved points.
+
+#### `field_point(meta)`
+The two-mode quantities of one solved set from its upper supermode's access share s:
+Δn_det = (1 − 2s)Δn_s and Δn_min = 2√(s(1 − s))Δn_s, with the largest two-mode residual
+and the largest residual left by every guided strip mode (NaN for sets solved before that
+check existed).
 
 ### Mode fields
 
-Plain numpy on arrays of shape (x, y). A mode is `{"Ex": ..., "Ey": ...}`, its transverse
-electric field on the cell centres of one grid, as EMode gives it: scaled to carry 1 W,
-½ Re ∫ (E × H*)·ẑ dA = 1 W. The study uses EMode's scaling and never rescales a mode, so
-it needs neither H nor a power integral of its own. The comment block above these
+Plain numpy on arrays of shape (x, y). A mode is `{"Ex": ..., "Ey": ...}` (plus `"Hx"`,
+`"Hy"` where the mode expansion needs them), its transverse field on the cell centres of
+one grid, as EMode gives it: scaled to carry 1 W, ½ Re ∫ (E × H*)·ẑ dA = 1 W. The study
+uses EMode's scaling and never rescales a mode. The comment block above these
 functions describes a saved set: four modes per geometry (`access`, `bus`, `upper`,
 `lower`), their phase convention and the cropping.
 
@@ -342,6 +388,51 @@ overlap. Returns `(α, β, share, residual)`:
 EMode's own `overlap` cannot replace this fit: it returns one real power-coupling number
 per pair of modes, without the phase that the fit of two overlapping modes, the residual
 and the in-phase or anti-phase sign need.
+
+#### `decompose_many(s, basis, w)`
+The same least-squares fit with any number of modes (`np.linalg.lstsq` on their Gram
+matrix). Returns the coefficients and the residual. `_solve_mode_set` fits each
+supermode with every guided mode of both strips: if a third mode took part, the
+residual would fall when it joins the fit.
+
+#### `cross(f, g, w)`
+∫ (E_f × H_g)·ẑ dA without complex conjugate.
+
+#### `power(f, w)`
+½ Re ∫ (E × H*)·ẑ dA, the power a mode carries (1 W for EMode's modes).
+
+#### `overlap(f, g, w)`
+The symmetric overlap ½ ∫ [(E_f × H_g) + (E_g × H_f)]·ẑ dA. The amplitude of mode g in a
+field f is overlap(f, g)/cross(g, g) when f is a sum of modes of g's own cross-section
+(the modes are orthogonal under this product), and the junction transmission of an
+eigenmode expansion, without reflections, when f comes from another cross-section.
+
+#### `expansion(inp, out, modes, neffs, w)`
+A mode expansion of the straight coupler section between two abrupt junctions:
+
+1. The input (the access strip alone, `inp`) is expanded over the section's modes, all
+   modes of the coupler solve, guided or not. The amplitudes solve G a = r by least
+   squares, with G_kj = overlap(mode j, mode k) and r_k = overlap(inp, mode k); for
+   orthogonal modes this is a_j = overlap(inp, j)/cross(j, j), and the solve stays right
+   if the modes are not quite orthogonal. Modes without field are left out.
+2. At the output each section mode is written as d_j·inp + c_j·out, from the 2 × 2
+   system of its overlaps with the two strip modes. The strip modes overlap a little,
+   and a projection on `out` alone would also count part of the access strip's field.
+3. Returns the kept effective indices, a, c, d (complex numbers as [re, im], c scaled so
+   |c|² is a fraction of the input power) and `captured`, the power of the expanded
+   input over the input power (1 when the modes span the input).
+
+The section's modes then propagate with their own indices (`eta_expansion`). This uses
+every mode the solve returns, their real fields and their non-orthogonality, so it
+tests eq. 2 instead of repeating it. Not modelled: reflections, the S-bends, and the
+radiation that the window's finite set of modes cannot represent (`captured` shows how
+much of the input the set holds). EMode's own EME needs an EMode3D licence; this needs
+only the EMode2D fields.
+
+#### `eta_expansion(exp, length, wavelength)`
+(converted, remaining): the fractions of the input power in the bus mode and still in the
+access mode after `length` nm, |Σ a_j c_j e^{iβ_j L}|² and |Σ a_j d_j e^{iβ_j L}|².
+`length` may be an array (used to find the best length).
 
 #### `phase_at(f, x, y, point)`
 The phase factor `conj(v)/|v|` that makes Ex real and positive at the grid point nearest
@@ -437,7 +528,9 @@ printout.)
 
 #### `step_sweep()`
 Solves isolated strips over the union of the access sweep, the bus sweep and the access
-widths, and stores n_eff of TE0, TE1 and TE2 at each width.
+widths, and stores n_eff of TE0, TE1 and TE2 at each width. It also stores `TE1_any`, the
+second TE mode (TE fraction > 0.5) without the 1.46 threshold, and the cladding index
+`n_clad` from `clad_index`: together they show where the access TE1 mode is cut off.
 
 #### `_curves()`
 Builds a PCHIP interpolator n_eff(W) for TE0, TE1 and TE2 from the sweep (running the
@@ -458,7 +551,8 @@ For each coupler and access width:
 4. The anticrossing scan, started at W_iso, giving W*, Δn_min and c.
 5. L_c = λ/(2Δn_min) and κ = πΔn_min/λ (stored per µm).
 6. The first-order tolerance: η at L_c with constant Δn_min and detuning
-   (S_a − S_m)ΔW, for ΔW from 0 to 40 nm in 0.25 nm steps.
+   (S_a − S_m)ΔW, for ΔW from 0 to 40 nm in `tolerance_step` steps, read with
+   `symmetric_tolerance` (one-sided).
 7. The figure of merit Δn_min/|S_a − S_m| in nm.
 
 #### `_designs()`
@@ -469,10 +563,12 @@ For each design and each width error ΔW: at ΔW = 0 the design's own anticrossi
 otherwise the anticrossing is re-scanned for access W_a + ΔW and gap g − ΔW, starting at
 W* + ΔW·S_a/S_m, where the perturbed coupler is expected to be phase matched (the access
 index moves by S_a ΔW, which a bus change of S_a ΔW/S_m matches). The detuning of the
-real coupler, whose bus is W* + ΔW, is Δn_det = c·((W* + ΔW) − W*(ΔW)). Δn_min and Δn_det
-are fitted quadratically in ΔW, η is evaluated at the nominal L_c on a 0.25 nm grid, and
-`symmetric_tolerance` gives the tolerance. It is flagged as a lower bound if it reaches
-the edge of the solved range.
+real coupler, whose bus is W* + ΔW, is Δn_det = c·((W* + ΔW) − W*(ΔW)). `fit_tolerance`
+fits Δn_min and Δn_det quadratically in ΔW, evaluates η at the nominal L_c and reads the
+tolerance. It is flagged as a lower bound if it reaches the edge of the solved range.
+Because Δn_det is measured from W*(ΔW), this model treats the coupler as phase-matched
+at ΔW = 0: its tolerance is that of a phase-matched coupler (the `matched` step
+confirms it).
 
 #### `step_wavelength()`
 For each design and wavelength: the anticrossing at that wavelength (the design's own at
@@ -512,47 +608,98 @@ fields with the two-mode model, and `_modes_report` prints the summary.
 #### `_guided_te(neff, te)`
 Indices of the guided TE modes (n_eff > 1.46, TE fraction > 0.5), highest first.
 
-#### `_solve_mode_set(d, dw, cores, key, path, tag)`
-The core of the mode-field analysis:
+#### `_solve_mode_set(d, dw, cores, key, path, tag, wl=None)`
+The core of the mode-field analysis (at wavelength `wl`, default the design wavelength):
 
 1. Solves the coupler, the access strip alone and the bus strip alone, all three in the
    coupler's window (`frame=cores`), and checks the three grids are identical.
 2. Picks the access TE0, the bus TEm (guided TE mode number m, counting from 0) and the
    supermode pair (as in `splitting`). Missing modes raise an error.
 3. Takes each mode as EMode gives it, scaled to carry 1 W. The nested helper
-   `mode(f, i)` picks Ex and Ey of mode i of a solve. The cell areas for the integrals
-   are `np.outer(cell_sizes(x), cell_sizes(y))`.
+   `mode(f, i)` picks Ex, Ey, Hx and Hy of mode i of a solve. The cell areas for the
+   integrals are `np.outer(cell_sizes(x), cell_sizes(y))`.
 4. Fixes the phases: the access mode positive at its centre; the bus mode positive at the
    centre of its lobe next to the gap, at `w_bus/(2(m+1))` from the bus's gap-side wall
    (TEm has m+1 lobes).
 5. Fits each supermode with `decompose`, then rotates it so its access part is in phase
    with the access mode. Records the share, the residual and the sign of the bus part
-   relative to the access part (+1 in phase, −1 anti-phase).
+   relative to the access part (+1 in phase, −1 anti-phase). Also fits it with every
+   guided mode of both strips (`decompose_many`) and records that residual
+   (`residual_all`) and the number of modes used.
 6. Stores in `meta`: the key and tag, the grid step, wavelength, silicon thickness,
    coupler, access width, width error and cores, n_eff and TE fraction of the four modes,
    the checks, Δn_s = n_upper − n_lower, the access mode's tail at the bus wall
-   (`level_dB`) and the largest edge fraction.
+   (`level_dB`), the largest edge fraction, and the mode expansion of the section
+   (`expansion` with the access mode in, the bus mode out, and every mode of the coupler
+   solve).
 7. If `path` is given, saves the four modes cropped to `mode_crop` around the strips
    (`save_modes`).
 
-#### `_matched_set(d, wb, dw)`
-The same set of solves for a coupler with its bus at `wb` (nominal) under error `dw`,
-cached in `cache.json` under a `set|...` key, without saving fields.
+#### `_coupler_set(d, wb, dwa=0.0, dwb=0.0, wl=None)`
+The same set of solves for coupler `d` rebuilt with its bus at `wb`: access W_a + dwa,
+bus wb + dwb, centre lines fixed (gap g − (dwa + dwb)/2), at wavelength `wl` and the
+solver's present silicon thickness. Cached in `cache.json` under a `set2|...` key (the 2:
+sets that also hold the third-mode test and the mode expansion), without saving fields.
+Every field-based step uses it: a uniform error is `dwa = dwb = ΔW`, an error of one
+waveguide sets only one of them.
+
+#### `_matched()`
+The `matched` results by (coupler, W_a), running the step first if needed.
 
 #### `step_matched()`
 Rebuilds each coupler with its bus at the phase-matched width W_pm and takes its
-tolerance from the fields:
+tolerance from the fields. These are the report's designs.
 
-1. Starts from the `modes` step's W_pm (running that step first if needed). One solve
-   at ΔW = 0 checks the upper supermode's access share; if it is outside 0.5 ± 0.02, W_pm
-   is moved by −(1 − 2s)Δn_s/S_m and checked again, at most twice; a warning is printed
-   if it still fails. In the EMode run no correction was needed.
+1. Starts from W_pm of an earlier `matched` run, else the `modes` step's estimate (running
+   that step first if needed). One solve at ΔW = 0 checks the upper supermode's access
+   share; if it is outside 0.5 ± 0.02, W_pm is moved by −(1 − 2s)Δn_s/S_m and checked
+   again, at most twice; a warning is printed if it still fails.
 2. For each ΔW in `matched_errors` the coupler and strips are solved with the same error
-   rule. The share s gives Δn_det = (1 − 2s)Δn_s and Δn_min = 2√(s(1 − s))Δn_s.
-3. The coupler length is L_pm = λ/(2Δn_s) at ΔW = 0; Δn_min and Δn_det are fitted
-   quadratically in ΔW, η uses `conversion` at L_pm, and `symmetric_tolerance` gives the
-   tolerance on a 0.25 nm grid.
-4. Saves after every coupler, so a later failure keeps the solved sets.
+   rule (`_coupler_set`); `field_point` gives Δn_det and Δn_min.
+3. The coupler length is L_pm = λ/(2Δn_s) at ΔW = 0; `fit_tolerance` gives the tolerance
+   at L_pm.
+4. The mode expansion of each set gives, without eq. 2, the converted power at L_pm
+   (`eta_expansion`), the share left in the access mode and the captured power; at
+   ΔW = 0 its best value over 0.8 to 1.2 L_pm (the lowest unconverted power any length
+   gives); and `tolerance_from_points` reads the tolerance from the expansion's points.
+5. Saves after every coupler, so a later failure keeps the solved sets.
+
+#### `_field_tolerance(d, wb, x, sets, length=None, wl=None)`
+The points (`field_point` of each set, with η) and `fit_tolerance` result of coupler `d`
+over the errors `x`. The length is λ/(2Δn_s) at x = 0 unless given.
+
+#### `step_iso()`
+Each coupler built with its bus at W_iso (equal isolated indices, the usual design rule)
+instead of W_pm, solved at the `matched` errors, with its own length λ/(2Δn_s) at ΔW = 0.
+Shows how much tolerance the simpler rule costs.
+
+#### `step_split()`
+For the couplers at W_pm, at L_pm: the access width alone wrong (W_a + e, bus unchanged)
+and the bus width alone wrong (W_pm + e), each centre line fixed, so the gap closes by
+e/2. Errors `split_errors` plus 0. Shows how much of the tolerance comes from the two
+waveguides moving together: then their index changes partly cancel (S_a − S_m < S_a).
+
+#### `step_thickness()`
+For the couplers at W_pm, at L_pm: the silicon thickness changed by `thickness_errors`
+(both waveguides, nominal widths). The solver's `h_si` is changed for these solves and
+restored in a `finally` block; the cache keys contain the thickness.
+
+#### `step_band()`
+Width tolerance over the whole C-band for the couplers at W_pm, at L_pm. The `matched`
+points (1550 nm) and solves at the other `band_wavelengths` for `band_errors` give Δn_min
+and Δn_det as quadratics in u = (λ − 1550 nm)/10 nm and ΔW with the cross term
+(1, u, ΔW, u², ΔW², uΔW; least squares). For each ΔW on the 0.01 nm grid the worst
+unconverted power over 1530–1565 nm (1 nm steps) is found, and `tolerance_sides` reads
+the tolerance from that worst value. Also stores the spectrum at ΔW = 0 and the fit's
+rms error.
+
+#### `step_converge()`
+Grid convergence of the quantities the conclusions rest on, for `converge_designs` on
+`converge_resolutions` (20, 10 and 5 nm): n_a; S_a (central difference over ±10 nm); W_iso
+and S_m (the bus TEm solved 10 nm either side of the study's W_iso, quadratic root);
+the anticrossing W*, Δn_min and L_c; the first-order tolerance; and W_pm from the
+fields (W* moved by the detuning the fields show at W*), with the share of one more
+solve at that W_pm. The grid is restored in a `finally` block.
 
 #### `_model_at(t, dw)`
 The tolerance step's Δn_min and Δn_det at width error `dw`: the solved point if `dw` was
@@ -584,10 +731,12 @@ itself does not need matplotlib until figures are wanted.
 Writes `summary.csv`: one line per coupler with W*, L_c, κ, the sensitivity mismatch,
 the tolerance and its lower-bound flag, the first-order tolerance and the worst C-band
 value, plus W_pm, L_pm and the tolerance at W_pm once the `matched` step has run.
+`report_figures.py` writes the tables of the new steps.
 
 ### `STEPS` and `main()`
 `STEPS` is the default order: sweep, design, tolerance, wavelength, bend, validate,
-modes, matched, plots. `check` can be added by name.
+modes, matched, iso, split, band, thickness, converge, plots. `check` can be added by
+name. `converge` comes last because its 5 nm solves are the slowest.
 
 `main()` parses the command line: `--quick`, `--steps`, `--resolution`, `--couplers`,
 `--access` and `--out`. There is no solver option: EMode2D is the only solver. A
@@ -714,7 +863,7 @@ Draws every figure whose input exists in `res`: figures 1–7 from the index-bas
 
 ## 6. `report_figures.py`
 
-Writes the report's figures and Table 1 from `results_emode/`, reading the saved fields
+Writes the report's figures and Tables 1 and 2 from `results_emode/`, reading the saved fields
 with `load_modes` from `adc_study.py`. Paths are relative to the script, so it works from
 any folder. `TEXTWIDTH = 6.5` inches is the drawing width;
 LaTeX scales the figures to the report's 17 cm text width. The `rcParams` block sets
@@ -732,49 +881,84 @@ Saves a PDF into `../mdm-design-study/figures/` with a tight bounding box and cl
 #### `panel_label(ax, text)`
 A bold, left-aligned panel title such as "(a) Coupling coefficient".
 
+#### `access_ticks(ax, res)`
+x ticks at the studied access widths (taken from the results, so 280 nm appears once it
+has run).
+
+#### `by_key(rows)`
+`{(coupler, W_a): row}` of a list of results.
+
 #### `fig_tradeoff(res)` → Fig. 2, `report_tradeoff.pdf`
 (a) κ, (b) S_a − S_m and (c) Δn_min/(S_a − S_m) against access width, for both couplers.
 
 #### `fig_tolerance(res)` → Fig. 3, `report_tolerance.pdf`
-(a, b) unconverted power against ΔW for every access width, with the solved points and
-the −15 dB line; (c) the tolerance, re-solved (solid) and first order (hollow squares,
-dashed).
+(a, b) unconverted power against ΔW for every access width (index model), with the solved
+points and the −15 dB line; (c) the tolerance at 1550 nm (solid), over the whole C-band
+(hollow triangles, dashed; once the `band` step has run) and first order (hollow squares,
+dotted). Its legend names the couplers by colour and the kinds by marker, five entries
+instead of six.
 
 #### `fig_modes(res)` → Fig. 4, `report_modes.pdf`
-Three couplers: TE0→TE1 at 320 and 480 nm (the narrowest and widest access) and TE0→TE2
-at 320 nm. Each row shows the access strip alone, the bus strip alone and the two
+Three couplers: TE0→TE1 at the narrowest and widest access width and TE0→TE2 at the
+narrowest. Each row shows the access strip alone, the bus strip alone and the two
 supermodes, using the same panel, view and scale-bar functions as `plots.py`. The
 vertical window is the silicon ± 300 nm, and the colour bar takes its scale from the
 first panel's image and hides its outline as `_field_colorbar` does.
 
 #### `fig_fieldchecks(res)` → Fig. 5, `report_fieldchecks.pdf`
 (a) the access mode's evanescent tail (from the TE0→TE1 files; the bus starts 200 nm from
-the access wall), (b) W* − W_pm from the fields (solid) and W* − W_iso (dashed),
-(c) the unconverted power of the couplers built at W* at ΔW = 0, with the −15 dB line.
+the access wall; y label shortened so it fits the panel height), (b) W* − W_pm from the
+fields (solid) and W* − W_iso (dashed), (c) the unconverted power of the couplers built
+at W* at ΔW = 0, with the −15 dB line.
+
+#### `_num(v, fmt, dash="--")`
+A table entry: the value in `fmt`, or a dash when it is missing or not finite.
 
 #### `table_designs(res)` → `generated/table_designs.tex`
-The rows of Table 1: W_a, W*, W_pm (from the `modes` step), L_c, κ, S_a − S_m, the
-tolerance re-solved, first order and at W_pm (`--` until the `matched` step has run), the
-unconverted power at W* from the fields, and the worst C-band value. Negative numbers go
-through `\num{}`, so LaTeX prints a proper minus sign.
+The rows of Table 1, the couplers with the bus at W_pm: W_a, W_pm (whole nm), W* − W_pm,
+L_pm, S_a − S_m, and the tolerance first order, in the index model, from the fields at
+W_pm and over the C-band (`--` until that step has run), then the unconverted power of
+the coupler built at W* (fields). Negative numbers go through `\num{}`, so LaTeX prints a
+proper minus sign.
+
+#### `table_robust(res)` → `generated/table_robust.tex`
+The rows of Table 2: for each coupler at W_pm, the tolerance from the fields, with the bus
+at W_iso instead, with the access alone and the bus alone wrong, the thickness tolerance
+(`>` when it reaches the end of the solved range), the tolerance from the mode expansion,
+and the expansion's lowest unconverted power at ΔW = 0.
 
 #### `write(name, lines)`
 Writes a generated LaTeX file with a "do not edit by hand" header.
 
+#### `_tolerance_at(fit, length, wl, limit_dB)`
+The symmetric tolerance of a quadratic two-mode fit (as `fit_tolerance` stores it) at
+another limit; used for the −20 dB numbers.
+
+#### `_bus_tail_dB(data)`
+\|Ex\|² of the bus strip alone at the access strip's gap-side wall, on the mid-plane,
+relative to its peak on that line: the bus mode's share in the stronger coupling.
+
 #### `summary(res)`
-Prints every number quoted in the report text, so each one can be traced: the 320 against
-480 nm ratios (κ, mismatch, figure of merit, L_c, tolerance), the first-order minus
-re-solved differences, the field checks (residual, splitting, TE fraction, edge fraction,
-tails, shares, W*, W_pm, W_iso), the convergence and benchmark values, bend losses, and
-the matched results (shares, unconverted power at ΔW = 0, L_pm against L_c, tolerance
-differences, W_pm − W_iso).
+Prints every number quoted in the report text, so each one can be traced: the ratios
+between the widest and the narrowest access (and 320 nm) for κ, mismatch, figure of
+merit, L_c and tolerance; the slopes; what makes the first-order estimate too large (the
+tolerance with the coupling held constant, the detuning against its linear part, the
+coupling change); the first-order tolerance with one waveguide wrong; the access TE1
+mode near cutoff; the field checks (residual, splitting, TE fraction, edge fraction,
+signs, the access and bus tails, shares, W*, W_pm, W_iso, the predicted and found W*
+offsets); validation (convergence, Wang, Dai with its length, bends, the index-model
+C-band, the `converge` step); and the matched results (shares, unconverted power,
+L_pm against L_c, the tolerances from the fields, the index model and the expansion and
+at −20 dB, the expansion's floor and its difference from eq. 2, the residuals with two
+and with every strip mode, W_pm − W_iso, W* − W_pm) and the `iso`, `split`,
+`thickness` and `band` steps.
 
 #### `main()`
 Runs all of the above in order.
 
 Fixed choices that belong to this report and not to `CFG`: the −15 dB line, the 200 nm
-gap in Fig. 5a, the three couplers of Fig. 4, and the 320 and 480 nm widths that
-`summary` compares. They match the study as run; change them here if the study changes.
+gap in Fig. 5a, and the 1550 nm design wavelength in `summary`. They match the study as
+run; change them here if the study changes.
 
 ---
 
@@ -874,6 +1058,28 @@ included, and both test scripts pass.
   the cell centres differ very slightly. One number in the report changed in its last
   digit, the unconverted power at W* of the 480 nm TE0→TE2 coupler (−24.3 to −24.2 dB,
   Table 1 and the text).
+
+### 30 Nov: robustness steps after a critical review of the report
+
+- **Tolerances read between grid points.** `tolerance_sides` interpolates the −15 dB
+  crossing; before, `symmetric_tolerance` rounded every tolerance down to a 0.25 nm step
+  (the TE0→TE2 480 nm coupler read ±1.75 nm; it is ±1.96 nm). Rerun from the EMode cache,
+  the `design` and `tolerance` steps need no new solve.
+- **280 nm access width** (and the access sweep from 240 nm): where does bend loss start to
+  matter?
+- **The couplers at W_pm are the designs.** `step_matched` now also does the mode
+  expansion and the third-mode fit; its sets are cached under `set2|...`, so they are
+  solved once more (E and H).
+- **New steps** `iso`, `split`, `band`, `thickness`, `converge`, and the solver reads H,
+  sets `subpixel_avg=True` explicitly and has `clad_index`.
+- `step_sweep` keeps the second TE mode below the 1.46 threshold: the access TE1 mode has
+  n_eff 1.4450 at 440 nm (cutoff) and is guided at 460 nm (1.4575), not only from
+  480 nm as the report said.
+- On the test double the expansion first showed a converted power above 1: its strip
+  modes overlap strongly and are far from orthogonal. The input is now expanded with the
+  overlap matrix and the output read on both strip modes together, which gives a
+  captured power of 1.0000 and access plus bus power within a few 10⁻³ of 1 on the test
+  double; EMode's modes are much closer to orthogonal.
 
 The tests in `../tests/` (a test double of `emodeconnection` and two test scripts) are not
 part of the four scripts. They run the whole study through the EMode code path on a

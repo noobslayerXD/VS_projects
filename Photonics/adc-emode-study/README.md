@@ -29,11 +29,19 @@ saves `adc_study.eph` in the results folder.
 ```
 python adc_study.py --steps check            # one solve and one field read: tests the EMode link
 python adc_study.py --quick                  # coarse first look
-python adc_study.py                          # full study (about 800 mode solves)
-python adc_study.py --steps modes,plots      # add the mode fields to a finished run (90 solves)
-python adc_study.py --steps matched,plots    # couplers rebuilt at the phase-matched width (about 160 solves)
+python adc_study.py                          # full study, every step in order
+python adc_study.py --steps modes,plots      # add the mode fields to a finished run
+python adc_study.py --steps matched,plots    # couplers rebuilt at the phase-matched width
+python adc_study.py --steps iso,split,band,thickness,converge   # robustness of those couplers
 python adc_study.py --steps plots            # redraw figures from saved results
+python report_figures.py                     # report figures, Tables 1 and 2, quoted numbers
 ```
+
+From a finished run of the earlier code, the full study solves about 1,300 new
+cross-sections: the 280 nm couplers, the `matched` sets again (they now also hold H
+for the mode expansion), and the steps `iso`, `split`, `band`, `thickness` and
+`converge`. Everything else comes from the cache. `converge` runs last; its 5 nm
+solves are the slowest, and stopping there keeps every earlier step.
 
 EMode2D is the only solver, so there is no solver option. Other options:
 `--access 300,340,400` (access widths in nm), `--couplers 1`, `--resolution 5`,
@@ -95,6 +103,15 @@ force new solves.
   residuals do not depend on how the modes are scaled. Of the numbers in the report,
   one changed in its last digit: the unconverted power at W* of the TE0→TE2 coupler
   with a 480 nm access waveguide, -24.3 to -24.2 dB (Table 1 and the text).
+
+- 30 Nov, after a critical review of the report (`CODE_GUIDE.md`, section 7):
+  tolerances are read between grid points instead of rounded down to 0.25 nm steps;
+  280 nm access added; the `matched` step adds a mode expansion of the coupler section
+  (E and H, every mode, an independent check of the two-mode formula) and a fit of each
+  supermode with every guided strip mode; new steps `iso` (bus at W_iso), `split` (one
+  waveguide wrong), `band` (width tolerance over the whole C-band), `thickness` and
+  `converge` (20, 10 and 5 nm grids). Rerun from the EMode cache, the `design` and
+  `tolerance` steps need no new solve. Tested on the test double; not yet run in EMode.
 
 ### Changes after reading the EMode documentation (18 Nov)
 
