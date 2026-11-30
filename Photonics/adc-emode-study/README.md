@@ -111,7 +111,7 @@ force new solves.
   supermode with every guided strip mode; new steps `iso` (bus at W_iso), `split` (one
   waveguide wrong), `band` (width tolerance over the whole C-band), `thickness` and
   `converge` (20, 10 and 5 nm grids). Rerun from the EMode cache, the `design` and
-  `tolerance` steps need no new solve. This version has since run in EMode, every
+  `tolerance` steps need no new solve. This version has since run in EMode2D 1.0.8, every
   step included (`results_emode/`, results below).
 
 ### Changes after reading the EMode documentation (18 Nov)
