@@ -30,6 +30,9 @@
 \newcommand{\TE}[1]{TE$_{#1}$}
 \newcommand{\TM}[1]{TM$_{#1}$}
 \newcommand{\dn}{\Delta n}
+\newcommand{\pmw}{W_\mathrm{pm}}
+\newcommand{\isow}{W_\mathrm{iso}}
+\newcommand{\tbd}[1]{\textcolor{red}{#1}}   % DRAFT: number from the new EMode run
 % Read generated table rows with the primitive \input, which may start a row (\multicolumn).
 \makeatletter
 \newcommand*{\inputrows}[1]{\@@input #1 }
@@ -49,23 +52,22 @@
 \noindent
 Asymmetric directional couplers (ADCs) convert the fundamental mode of a narrow access
 waveguide into a higher-order mode of a wider bus, but the phase matching they rely on is
-easily broken by fabrication width errors. This study asks whether a narrower access
-waveguide gives a better balance between coupling strength, phase matching and
-fabrication tolerance, for \TE{0}$\to$\TE{1} and \TE{0}$\to$\TE{2} couplers on
-\qty{220}{\nm} silicon-on-insulator with a \qty{200}{\nm} gap at \qty{1550}{\nm}.
-EMode2D mode solutions combined with coupled-mode theory show that narrowing the access
-waveguide from 480 to \qty{320}{\nm} raises the coupling 6.4-fold
-but the mismatch of the width sensitivities only 2.3-fold. The width tolerance at
-\qty{-15}{\dB} unconverted power therefore grows from $\pm3.0$ to $\pm\qty{8.0}{\nm}$
-(\TE{0}$\to$\TE{1}) and from $\pm1.75$ to $\pm\qty{5.25}{\nm}$ (\TE{0}$\to$\TE{2}). An
-analysis of the mode fields confirms the two-mode picture, but also shows that the bus
-width at the minimum supermode splitting, the design rule used here, lies up to
-\qty{12}{\nm} above the phase-matched width, because the coupling weakens as the bus
-widens. Designed by that rule, the narrowest couplers leave about \qty{-12}{\dB}
-unconverted before any fabrication error. Rebuilt at the phase-matched width, which equal
-isolated effective indices give to within \qty{3.2}{\nm}, all couplers leave less than
-\qty{-38}{\dB} unconverted at zero error and match the predicted tolerances to within
-\qty{0.25}{\nm}.
+easily broken by fabrication errors. This study asks whether a narrower access waveguide
+gives a better balance between coupling strength, phase matching and fabrication
+tolerance, for \TE{0}$\to$\TE{1} and \TE{0}$\to$\TE{2} couplers on \qty{220}{\nm}
+silicon-on-insulator with a \qty{200}{\nm} gap. EMode2D mode solutions and coupled-mode
+theory show that narrowing the access waveguide from 480 to \qty{320}{\nm} raises the
+coupling 6.4-fold but the mismatch of the width sensitivities only 2.3-fold
+(\TE{0}$\to$\TE{1}). With the bus at the phase-matched width found from the mode fields,
+the width tolerance at \qty{1550}{\nm} for \qty{-15}{\dB} unconverted power grows from
+$\pm3.1$ to $\pm\qty{8.0}{\nm}$ (\TE{0}$\to$\TE{1}) and from $\pm1.9$ to
+$\pm\qty{5.3}{\nm}$ (\TE{0}$\to$\TE{2}) \tbd{[280 nm: ...]}. Over the whole C-band it
+falls to \tbd{...}. An error of the access waveguide alone \tbd{...}, and a silicon
+thickness error \tbd{...}. The mode fields also show that the minimum supermode splitting
+puts the bus up to \qty{12}{\nm} too wide, enough to leave about \qty{-12}{\dB}
+unconverted, and that equal isolated indices cost up to \tbd{X}\,\% of the
+\TE{0}$\to$\TE{2} tolerance. A mode expansion of the coupler section, which does not use
+the two-mode formula, agrees with it to within \tbd{X}\,dB.
 \end{abstract}
 
 % =====================================================================================
@@ -79,17 +81,16 @@ coupler, the fundamental mode of a narrow access waveguide is phase-matched to a
 higher-order mode of a wider bus and transfers to it over a coupling length $L_c$. This
 study treats the TE case (Fig.~\ref{fig:schematic}).
 
-Directional couplers are narrowband and sensitive to fabrication errors; Lu et al.\
-broadened silicon power splitters with an asymmetric-waveguide phase-control
-section~\citep{lu2015broadband}. In an ADC, phase matching links two waveguides of
-different width, whose effective indices respond differently to a width error. A conventional \TE{0}$\to$\TE{1} coupler therefore
-tolerates width deviations of only a few nanometers~\citep{ding2013twomode}. Tapering the
-coupler raised the measured tolerance to \qty{20}{\nm}~\citep{ding2013twomode}, sidewall
-corrugations shorten the coupler~\citep{wang2022corrugated}, and a supermode analysis has
-been used to find tolerant geometries~\citep{garcia2018tolerant}. For comparison, the
-linewidth non-uniformity of 193-nm lithography across a \qty{200}{\mm} wafer is
-\qty{2}{\nm} after lithography and \qty{2.6}{\nm} after etching~\citep{selvaraja2010linewidth},
-before any systematic process bias.
+Phase matching links two waveguides of different width, whose effective indices respond
+differently to a width error, so a conventional \TE{0}$\to$\TE{1} coupler tolerates width
+deviations of only a few nanometers; tapering it raised the measured tolerance to
+\qty{20}{\nm}~\citep{ding2013twomode}. For comparison, 193~nm lithography and dry etching
+give a linewidth uniformity of \qty{2.6}{\nm} across a \qty{200}{\mm} wafer, better than
+\qty{2}{\nm} from chip to chip and better than \qty{0.6}{\nm} within a
+chip~\citep{selvaraja2010linewidth}, before any systematic bias of the process.
+Directional couplers are also narrowband; Lu et al.\ broadened a silicon coupler with an
+asymmetric-waveguide phase-control section~\citep{lu2015broadband}. A useful ADC must
+meet both limits at once.
 
 This study keeps the conventional straight coupler and asks: \emph{does a narrower access
 waveguide give a better balance between coupling strength, phase matching and fabrication
@@ -101,12 +102,13 @@ The study concerns the individual couplers, not the crosstalk of a complete link
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=0.68\textwidth]{figures/adc_schematic.pdf}
-  \caption{The two couplers studied, in the cascaded layout of Ref.~\citep{dai2013mode}.
-    Bottom left: cross-section and the uniform width error $\Delta W$ (every wall moves
-    by $\Delta W/2$, centre lines fixed). Bottom right: the design variable $W_a$ and the
-    question; $S = \partial n_\mathrm{eff}/\partial W$ of the access ($a$) and bus ($m$)
-    mode.}
+  \includegraphics[width=0.9\textwidth]{figures/adc_schematic.pdf}
+  \caption{The two couplers studied, in the cascaded layout of Ref.~\citep{dai2013mode};
+    $W_1$, $W_2$ are the bus widths $W_m$, $W_{a1}$, $W_{a2}$ the access widths $W_a$ and
+    $L_1$, $L_2$ the lengths of the two ADCs. Bottom left: cross-section and the uniform
+    width error $\Delta W$ (every wall moves by $\Delta W/2$, centre lines fixed). Bottom
+    right: the design variable $W_a$ and the question; $S = \partial n_\mathrm{eff}/\partial W$
+    of the access ($a$) and bus ($m$) mode.}
   \label{fig:schematic}
 \end{figure}
 
@@ -116,17 +118,16 @@ The study concerns the individual couplers, not the crosstalk of a complete link
 \paragraph{Two-mode coupled-mode theory.}
 Let $n_a$ and $n_m$ be the effective indices of the access \TE{0} and bus \TE{m} modes,
 each computed for its waveguide alone. In the coupled cross-section they form two
-supermodes, here the eigenmodes of the whole cross-section (for identical waveguides, the
-symmetric and antisymmetric modes, whose sum and difference each lie in one waveguide),
-with index difference
+supermodes, the eigenmodes of the whole cross-section (for two identical waveguides, the
+symmetric and antisymmetric modes), with index difference
 \begin{equation}
   \dn_s = \sqrt{\dn_\mathrm{min}^2 + \dn_\mathrm{det}^2}, \qquad
   \dn_\mathrm{det} = n_m - n_a ,
   \label{eq:split}
 \end{equation}
-where $\dn_\mathrm{min} = \lambda\kappa/\pi$ expresses the coupling coefficient $\kappa$
-as an index~\citep{yariv1973cmt}. Light launched into the access waveguide is converted
-to the bus mode with efficiency
+where $\dn_\mathrm{min} = \lambda\kappa/\pi$ is the coupling coefficient $\kappa$
+expressed as an index~\citep{yariv1973cmt}. Light launched into the access waveguide is
+converted to the bus mode with efficiency
 \begin{equation}
   \eta(L) = \left(\frac{\dn_\mathrm{min}}{\dn_s}\right)^2
             \sin^2\!\left(\frac{\pi\,\dn_s L}{\lambda}\right),
@@ -136,34 +137,36 @@ complete at $L_c = \lambda/(2\dn_\mathrm{min})$ when $\dn_\mathrm{det}=0$. The f
 factor is the phase-matching penalty. The upper supermode carries a share
 $s = \tfrac12(1-\dn_\mathrm{det}/\dn_s)$ of its power in the access mode, and at most
 $4s(1-s) = (\dn_\mathrm{min}/\dn_s)^2$ can be converted: an even mixture, $s=\tfrac12$,
-signals phase matching.
+signals phase matching. Equation~\eqref{eq:split} treats $\kappa$ as independent of the
+bus width; only then is $\dn_\mathrm{min}$ also the smallest splitting found by scanning
+$W_m$, a common way to locate phase matching that Section~\ref{sec:results} tests.
 
 \paragraph{Width errors and a tolerance figure of merit.}
 A uniform width error detunes the coupler by $\dn_\mathrm{det} \approx (S_m - S_a)\Delta W$.
 Inserted into Eq.~\eqref{eq:eta} at $L = L_c$ with constant coupling, the unconverted
-power $1-\eta$ reaches \qty{-15}{\dB} at $|\dn_\mathrm{det}| = 0.179\,\dn_\mathrm{min}$,
-so to first order
+power $1-\eta$ reaches \qty{-15}{\dB} (\qty{3}{\percent} of the power, an excess loss of
+\qty{0.14}{\dB}) at $|\dn_\mathrm{det}| = 0.179\,\dn_\mathrm{min}$, so to first order
 \begin{equation}
   \Delta W_\mathrm{tol} \approx 0.18\,\frac{\dn_\mathrm{min}}{|S_a - S_m|} .
   \label{eq:fom}
 \end{equation}
-Narrowing the access waveguide raises $\dn_\mathrm{min}$, but also $S_a$ and, because the
-bus is then phase-matched at a lower index, $S_m$. Stronger coupling helps only if it
-grows faster than the sensitivity mismatch.
+For small detuning $1-\eta \approx (\dn_\mathrm{det}/\dn_\mathrm{min})^2$, so a stricter
+limit of \qty{-20}{\dB} (factor 0.100) scales every tolerance by 0.56 and leaves the ratio
+between two designs unchanged. Narrowing the access waveguide raises $\dn_\mathrm{min}$,
+but also $S_a$ and, because the bus is then phase-matched at a lower index, $S_m$.
+Stronger coupling helps only if it grows faster than the sensitivity mismatch.
 
 \paragraph{Related work.}
 Dai et al.~\citep{dai2013mode} chose each bus width for phase matching, $n_m = n_a$, and
-fixed the access width at \qty{0.4}{\um}, which is the design variable here. Ding et
-al.~\citep{ding2013twomode} found the tolerance of a conventional coupler to deviations
-of the narrow waveguide's width to be only a few nanometers. Wang et
+fixed the access width at \qty{0.4}{\um}, which is the design variable here. Wang et
 al.~\citep{wang2022corrugated} shortened the \TE{0}$\to$\TE{1} coupler on this platform
 from \qty{17.0}{\um} (conventional) to \qty{5.6}{\um} with subwavelength sidewall
 corrugations and reported better robustness without quantifying it; their conventional
 coupler is a benchmark here. García-Rodríguez et al.~\citep{garcia2018tolerant} used a
 supermode analysis to find ADCs tolerant to width, gap, height and slab-thickness
-variations, which supports analysing the couplers through their supermodes. The
-tolerances reported in these works do not carry over to the couplers studied here: Dai et
-al.'s couplers are for TM modes, and Ding et al.'s \qty{20}{\nm} is for a tapered coupler.
+variations. The tolerances reported in these works do not carry over to the couplers
+studied here: Dai et al.'s couplers are for TM modes, and Ding et al.'s
+\qty{20}{\nm}~\citep{ding2013twomode} is for a tapered coupler.
 
 % =====================================================================================
 \section{Methodology and design}
@@ -171,58 +174,69 @@ al.'s couplers are for TM modes, and Ding et al.'s \qty{20}{\nm} is for a tapere
 \paragraph{Geometry and constraints.}
 The platform is \qty{220}{\nm} silicon with oxide above and below, at
 $\lambda = \qty{1550}{\nm}$ for TE polarization; the vertical symmetry prevents
-hybridization of TE and TM modes. The gap is fixed at $g = \qty{200}{\nm}$, as in conventional designs, so
-that any gain comes from the access width alone. $W_a$ is varied from 320 to
-\qty{480}{\nm}. The upper end is close to the single-mode limit: the access \TE{1} mode
-becomes guided between 460 and \qty{480}{\nm} ($n_\mathrm{eff} = 1.474$ at
-\qty{480}{\nm}, against 1.444 for the oxide). The lower end is set by confinement and
-bend loss.
+hybridization of TE and TM modes. The gap is fixed at $g = \qty{200}{\nm}$, the gap of the
+conventional coupler of Ref.~\citep{wang2022corrugated}, so that any gain comes from the
+access width alone. $W_a$ is varied from 280 to \qty{480}{\nm}. The access \TE{1} mode
+reaches cutoff near \qty{440}{\nm} ($n_\mathrm{eff} = 1.4450$, against 1.444 for the
+oxide) and is guided at 460 and \qty{480}{\nm} ($n_\mathrm{eff} = 1.458$ and 1.474), so
+the two widest access waveguides are not strictly single-mode. The narrowest,
+\qty{280}{\nm}, tests where bend loss begins to matter.
 
-\paragraph{Definition of fabrication tolerance.}
-A lithography or etch bias moves every sidewall, so the width error is applied to both
+\paragraph{Fabrication errors and tolerance.}
+A lithography or etch bias moves every sidewall, so the main error is applied to both
 waveguides with fixed centre lines: $W_a\to W_a+\Delta W$, $W_m\to W_m+\Delta W$,
-$g\to g-\Delta W$. The coupler keeps its nominal length $L_c$. The tolerance is the
-largest $|\Delta W|$ for which $1-\eta \leq \qty{-15}{\dB}$, i.e.\ about \qty{97}{\percent}
-of the light reaches the intended mode. Errors of $\pm10$ and $\pm\qty{20}{\nm}$ are
-solved: about four and eight times the wafer-scale non-uniformity~\citep{selvaraja2010linewidth},
-so that the range also covers a systematic bias of the whole process, which uniformity
-figures do not include.
+$g\to g-\Delta W$. The coupler keeps its nominal length. The tolerance is the largest
+$|\Delta W|$ for which $1-\eta \leq \qty{-15}{\dB}$, read between the solved errors.
+Errors up to $\pm\qty{20}{\nm}$ are solved, eight times the wafer-scale
+non-uniformity~\citep{selvaraja2010linewidth}, so the range also covers a systematic
+bias. Narrow and wide lines need not receive the same bias, so an error of one waveguide
+alone ($\pm\qty{10}{\nm}$, its centre line fixed) and an error of the silicon thickness
+($\pm\qty{10}{\nm}$) are solved as well.
 
 \paragraph{Numerical method.}
 All modes are finite-difference solutions of 2D cross-sections in EMode2D~\citep{emode}
-(\qty{10}{\nm} grid; \qty{1.5}{\um} of cladding beside, \qty{1}{\um} above and below the
-silicon); guided TE modes have a TE fraction above 0.5 and $n_\mathrm{eff} > 1.46$. (i) Single waveguides from 280 to \qty{1700}{\nm} give $n_a(W)$, $n_m(W)$ and $S$.
-(ii) For each $W_a$, the bus width is scanned over $\pm\qty{30}{\nm}$ around isolated phase
-matching and $\dn_s^2 = \dn_\mathrm{min}^2 + c^2 (W_m - W^*)^2$ is fitted, giving
-$\dn_\mathrm{min}$, the bus width $W^*$ of minimum splitting, and $L_c$. (iii) For each
-$\Delta W$ the scan is repeated on the perturbed geometry; $\dn_\mathrm{min}$ and
-$\dn_\mathrm{det}$ are fitted quadratically in $\Delta W$ and Eq.~\eqref{eq:eta} gives
-$\eta(\Delta W)$. (iv) The same is done from 1500 to \qty{1600}{\nm}. (v) The access
-waveguide is solved in bends of 3 to \qty{10}{\um} radius with a cylindrical bend solver
-and absorbing boundaries.
+\tbd{(version)}, with EMode's dispersive Si and SiO$_2$, a \qty{10}{\nm} grid and metal
+walls \qty{1.5}{\um} beside and \qty{1}{\um} above and below the silicon. EMode averages
+the permittivity in cells that a wall crosses, so a wall moved by less than a cell, such
+as the \qty{2.5}{\nm} of a \qty{5}{\nm} error, changes the result smoothly. Guided TE
+modes have a TE fraction above 0.5 and $n_\mathrm{eff} > 1.46$.
+(i) Single waveguides from 240 to \qty{1700}{\nm} give $n_a(W)$, $n_m(W)$ and $S$.
+(ii) For each $W_a$, the bus width is scanned over $\pm\qty{30}{\nm}$ around isolated
+phase matching ($\isow$, where $n_m = n_a$) and $\dn_s^2 = \dn_\mathrm{min}^2 + c^2 (W_m - W^*)^2$
+is fitted, giving the bus width $W^*$ of minimum splitting, $\dn_\mathrm{min}$ and $L_c$.
+(iii) For each $\Delta W$ the scan is repeated on the perturbed geometry and
+$\dn_\mathrm{min}$ and $\dn_\mathrm{det}$ are fitted quadratically in $\Delta W$; with
+Eq.~\eqref{eq:eta} this \emph{index model} gives $\eta(\Delta W)$ for a coupler
+phase-matched at $\Delta W = 0$. (iv) The same from 1500 to \qty{1600}{\nm}. (v) The
+access waveguide is solved in bends of 3 to \qty{10}{\um} radius with a cylindrical bend
+solver and absorbing boundaries.
 
-\paragraph{Mode-field analysis.}
-Steps (ii) and (iii) use only effective indices and take $W^*$ as the phase-matched
-width. To test the two-mode picture, each coupler and each of its waveguides alone are
-solved on the same grid at $\Delta W = 0$ and $\pm\qty{10}{\nm}$. Each supermode is fitted
-by least squares as a combination of the two single-waveguide modes at equal power. The
-fit gives the access share $s$, hence $\dn_\mathrm{det} = (1-2s)\dn_s$ and $\eta$ from the
-fields, and a residual: the part of the field the two modes do not explain, which would
-reveal a third mode. The bus width at which $s = \tfrac12$ is the phase-matched width
-$W_{pm}$. Each coupler is then rebuilt with its bus at $W_{pm}$ and solved at
-$\Delta W = 0$, $\pm5$ and $\pm\qty{10}{\nm}$; quadratic fits of $\dn_\mathrm{det}$ and
-$\dn_\mathrm{min} = 2\sqrt{s(1-s)}\,\dn_s$ give its tolerance at the length
-$L_{pm} = \lambda/(2\dn_s)$ set at $\Delta W = 0$.
+\paragraph{Mode fields and the designs.}
+Each coupler and each of its waveguides alone are solved on the same grid, and each
+supermode is fitted by least squares with the two single-waveguide modes. The fit gives
+the access share $s$, hence $\dn_\mathrm{det} = (1-2s)\dn_s$ and
+$\dn_\mathrm{min} = 2\sqrt{s(1-s)}\,\dn_s$, and a residual: the fraction of the
+supermode's $|E|^2$ that the two modes do not explain. The bus width at which
+$s = \tfrac12$ is the phase-matched width $\pmw$. The couplers are then rebuilt with the
+bus at $\pmw$ and the length $L_\mathrm{pm} = \lambda/(2\dn_s)$; these are the designs
+reported. They are solved at $\Delta W = 0$, $\pm5$ and $\pm\qty{10}{\nm}$, with one
+waveguide wrong, with the thickness changed, with the bus at $\isow$ instead, and at 1530
+and \qty{1565}{\nm} with $\Delta W = 0$ and $\pm\qty{10}{\nm}$ for the C-band (fitted
+jointly in $\lambda$ and $\Delta W$).
 
-\paragraph{Validation.}
-Mesh convergence (40, 20, \qty{10}{\nm}), the field near the window walls, the
-mode-field analysis (a direct test of the assumptions of coupled-mode theory), the
-couplers rebuilt at $W_{pm}$ (a direct test of the tolerances), the analytic
-estimate Eq.~\eqref{eq:fom}, and the published couplers of
+\paragraph{Checks.}
+Two checks do not rely on Eq.~\eqref{eq:eta}. Each supermode is also fitted with every
+guided mode of both waveguides: if a third mode took part, the residual would fall. And a
+mode expansion launches the isolated access mode into the coupler section, expands it
+over all ten modes of the section using $E$ and $H$, propagates them over $L_\mathrm{pm}$
+and reads the power in the isolated bus mode, as an eigenmode expansion with two abrupt
+junctions would (without reflections). The grid is checked at 20, 10 and \qty{5}{\nm} for
+the narrowest and widest coupler of each kind, and the results are compared with
 Refs.~\citep{wang2022corrugated,dai2013mode}.
 
 % =====================================================================================
 \section{Results and discussion}
+\label{sec:results}
 
 \begin{figure}[t]
   \centering
@@ -235,48 +249,70 @@ Refs.~\citep{wang2022corrugated,dai2013mode}.
 \end{figure}
 
 \paragraph{Coupling against sensitivity mismatch.}
-From $W_a = 480$ to \qty{320}{\nm} (Fig.~\ref{fig:tradeoff}, Table~\ref{tab:designs}),
-the coupling coefficient of the \TE{0}$\to$\TE{1} coupler rises from 0.035 to
-\qty{0.222}{\per\um} (6.4-fold) and $L_c$ falls from 45.2 to \qty{7.1}{\um}. The
-sensitivity mismatch also rises, but only from 0.87 to \qty{2.02e-3}{\per\nm}
-(2.3-fold), so their ratio grows 2.7-fold. The \TE{0}$\to$\TE{2} coupler behaves the same
-way (6.4-fold and 2.4-fold); its much wider bus is less sensitive to width than the
-\TE{1} bus, so its mismatch is larger and, with a slightly weaker coupling, its ratio is
-smaller at every width. The stronger coupling comes from the evanescent field of the
-access mode: solved alone, its intensity at the position of the bus wall is
-\qty{-12.4}{\dB} relative to its peak for $W_a = \qty{320}{\nm}$, against
-\qty{-21.0}{\dB} for \qty{480}{\nm} (Fig.~\ref{fig:fields}a).
+From $W_a = 480$ to \qty{320}{\nm} (Fig.~\ref{fig:tradeoff}), the coupling coefficient of
+the \TE{0}$\to$\TE{1} coupler rises from 0.035 to \qty{0.222}{\per\um} (6.4-fold) and
+$L_c$ falls from 45.2 to \qty{7.1}{\um}. The sensitivity mismatch also rises, but only from
+0.87 to \qty{2.02e-3}{\per\nm} (2.3-fold), so their ratio grows 2.7-fold
+\tbd{[280 nm: ...]}. The \TE{0}$\to$\TE{2} coupler behaves the same way (6.4-fold and
+2.4-fold); its much wider bus is less sensitive to width than the \TE{1} bus, so its
+mismatch is larger and, with a 17\,\% weaker coupling, its ratio is smaller at every
+width. Both modes reach further into the gap as the access narrows: solved alone, the
+access mode's intensity at the bus wall rises from \num{-21.0} to \qty{-12.4}{\dB}
+relative to its peak, and the bus mode's at the access wall from \num{-21.0} to
+\qty{-12.7}{\dB} (Fig.~\ref{fig:fields}a), 2.7 and 2.6 times in amplitude, consistent
+with the 6.4-fold rise of $\kappa$.
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\textwidth]{figures/report_tolerance.pdf}
-  \caption{Fabrication tolerance (EMode2D and coupled-mode theory). (a, b) Unconverted
-    power at the nominal length $L_c$ against the width error; dots: solved errors;
-    dashed: the \qty{-15}{\dB} criterion. (c) Tolerance, re-solved and from the
-    first-order estimate, Eq.~\eqref{eq:fom}.}
+  \caption{Fabrication tolerance. (a, b) Unconverted power of the index model at the
+    nominal length against the width error; dots: solved errors; dashed: the
+    \qty{-15}{\dB} criterion. (c) Tolerance at \qty{1550}{\nm} (index model), over the
+    whole C-band (couplers at $\pmw$, fields) and from the first-order estimate,
+    Eq.~\eqref{eq:fom}.}
   \label{fig:tolerance}
 \end{figure}
 
 \paragraph{Width tolerance.}
-The tolerance follows the ratio (Fig.~\ref{fig:tolerance}): it grows from
-$\pm\qty{3.0}{\nm}$ at $W_a = \qty{480}{\nm}$ to $\pm\qty{8.0}{\nm}$ at \qty{320}{\nm}
-for \TE{0}$\to$\TE{1}, and from $\pm1.75$ to $\pm\qty{5.25}{\nm}$ for
-\TE{0}$\to$\TE{2}, which supports the hypothesis. A negative error hurts more than a
-positive one: the effective indices change faster as the waveguides narrow, so the
-detuning grows faster for negative errors (for the \qty{400}{\nm} \TE{0}$\to$\TE{1}
-coupler, \qty{9}{\percent} above its linear estimate at $\Delta W = -\qty{10}{\nm}$ and
-\qty{10}{\percent} below it at $+\qty{10}{\nm}$). Equation~\eqref{eq:fom} always
-overestimates the tolerance, because it assumes a detuning linear in $\Delta W$ and a
-constant coupling. For $W_a \geq \qty{400}{\nm}$, and for the \qty{360}{\nm}
-\TE{0}$\to$\TE{2} coupler, the nonlinear detuning alone accounts for the difference of
-\qtyrange{0.25}{0.5}{\nm}. At $W_a = \qty{320}{\nm}$ the coupling itself changes by
-about \qty{8}{\percent} per \qty{10}{\nm} of width error, so a coupler kept at its
-nominal length is no longer one coupling length long; this accounts for the larger
-difference there (\qty{1.5}{\nm} for \TE{0}$\to$\TE{1}, \qty{0.5}{\nm} for
-\TE{0}$\to$\TE{2}). For the \qty{360}{\nm} \TE{0}$\to$\TE{1} coupler
-(\qty{0.75}{\nm}) both effects contribute. The \TE{0}$\to$\TE{2} couplers with $W_a \geq \qty{400}{\nm}$ tolerate no more
-than about the wafer-scale non-uniformity of \qty{2.6}{\nm}~\citep{selvaraja2010linewidth};
-the \qty{320}{\nm} couplers leave room for a systematic bias as well.
+The tolerance follows the ratio (Fig.~\ref{fig:tolerance}, Table~\ref{tab:designs}): in
+the index model it grows from $\pm\qty{3.1}{\nm}$ at $W_a = \qty{480}{\nm}$ to
+$\pm\qty{8.1}{\nm}$ at \qty{320}{\nm} for \TE{0}$\to$\TE{1} (2.6-fold), and from
+$\pm2.0$ to $\pm\qty{5.4}{\nm}$ for \TE{0}$\to$\TE{2} (2.7-fold) \tbd{[280 nm]}, which
+supports the hypothesis. A negative error hurts more than a positive one: the effective
+indices change faster as the waveguides narrow, so the detuning grows faster for negative
+errors (for the \qty{400}{\nm} \TE{0}$\to$\TE{1} coupler, \qty{9}{\percent} above its
+linear part at $\Delta W = -\qty{10}{\nm}$ and \qty{10}{\percent} below it at
+$+\qty{10}{\nm}$). Equation~\eqref{eq:fom} overestimates every tolerance, by 0.2 to
+\qty{0.4}{\nm} for $W_a \geq \qty{400}{\nm}$; there the nonlinear detuning accounts for
+nearly all of it (with the coupling held constant the tolerance changes by less than
+\qty{0.1}{\nm}). At $W_a = \qty{320}{\nm}$ the coupling itself changes by about
+\qty{8}{\percent} per \qty{10}{\nm} of width error, so a coupler kept at its nominal length
+is no longer one coupling length long; this accounts for the larger difference there
+(\qty{1.6}{\nm} for \TE{0}$\to$\TE{1}, \qty{0.5}{\nm} for \TE{0}$\to$\TE{2}).
+
+\begin{table}[t]
+  \centering
+  \caption{The couplers, with the bus at the phase-matched width $\pmw$ (EMode2D,
+    \qty{10}{\nm} grid), and their width tolerance: the largest $|\Delta W|$ with
+    $1-\eta \leq \qty{-15}{\dB}$, from Eq.~\eqref{eq:fom} (first order), the index model,
+    and the fields of the coupler at $\pmw$, at \qty{1550}{\nm} and over the C-band
+    (1530 to \qty{1565}{\nm}). Last column: unconverted power of a coupler built at the
+    minimum-splitting width $W^*$ instead ($\Delta W = 0$, fields).}
+  \label{tab:designs}
+  \small
+  \setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{@{}rrrrrrrrrr@{}}
+    \toprule
+    $W_a$ & $\pmw$ & $W^* - \pmw$ & $L_\mathrm{pm}$ & $S_a - S_m$
+      & \multicolumn{4}{c}{Tolerance $\pm\Delta W$ (nm)} & $1-\eta$ at $W^*$ \\
+    \cmidrule(lr){6-9}
+    (nm) & (nm) & (nm) & (\unit{\um}) & (\num{e-3}/nm)
+      & first order & index & fields & C-band & (dB) \\
+    \midrule
+    \inputrows{generated/table_designs.tex}
+    \bottomrule
+  \end{tabular}
+\end{table}
 
 \begin{figure}[t]
   \centering
@@ -285,128 +321,121 @@ the \qty{320}{\nm} couplers leave room for a systematic bias as well.
     couplers with the bus at $W^*$: each waveguide alone and the two supermodes, with the
     silicon outlined. Numbers: effective index and, for the supermodes, the power share in
     the access mode. Upper supermodes are in phase across the gap, lower ones in anti-phase,
-    with a zero (dark line) in the gap. For $W_a = \qty{320}{\nm}$ the mixtures are clearly
+    with a zero (dark line) in the gap. For the narrowest access the mixtures are clearly
     uneven.}
   \label{fig:modes}
 \end{figure}
 
-\paragraph{Mode-field checks.}
-The fields confirm the two-mode picture (Figs.~\ref{fig:modes} and \ref{fig:fields}).
-The two single-waveguide modes explain every supermode to within \qty{2.8}{\percent} of
-its field (below \qty{0.4}{\percent} at $W_a = \qty{480}{\nm}$), so no third mode takes
-part. The upper supermode is always in phase across the gap and the lower one in
-anti-phase, the TE fraction stays above 0.93, and the splitting solved at each perturbed
-geometry agrees with the index-based fits within \qty{3}{\percent}.
-
-At $W^*$, however, the supermodes are not even mixtures. The upper supermode of the \qty{320}{\nm} \TE{0}$\to$\TE{1} coupler
-carries only \qty{37}{\percent} of its power in the access mode, so a coupler built at
-$W^*$ converts at most $4s(1-s) = \qty{93}{\percent}$ and leaves \qty{-11.6}{\dB}
-unconverted before any fabrication error (Fig.~\ref{fig:fields}c). The phase-matched width
-$W_{pm}$ lies within \qty{1.5}{\nm} (\TE{0}$\to$\TE{1}) and \qty{3.2}{\nm}
-(\TE{0}$\to$\TE{2}) of the width where the isolated indices are equal, the rule of
-Ref.~\citep{dai2013mode}, while $W^*$ is 1.4 to \qty{12}{\nm} wider
-(Fig.~\ref{fig:fields}b). The offset arises because the coupling weakens as the bus
-widens and confines its mode better: with the detuning measured on the fields removed, the scans of
-step (ii) give a $\dn_\mathrm{min}$ that falls monotonically with $W_m$ in every design.
-Then Eq.~\eqref{eq:split} has its minimum at
-$W^* \approx W_{pm} - \dn_\mathrm{min}\,(\partial\dn_\mathrm{min}/\partial W_m)/S_m^2$;
+\paragraph{Where to put the bus.}
+Steps (ii) and (iii) take $W^*$ as the phase-matched width, but at $W^*$ the supermodes
+are not even mixtures (Fig.~\ref{fig:modes}). The upper supermode of the \qty{320}{\nm}
+\TE{0}$\to$\TE{1} coupler carries only \qty{37}{\percent} of its power in the access mode,
+so a coupler built at $W^*$ converts at most $4s(1-s) = \qty{93}{\percent}$ and leaves
+\qty{-11.6}{\dB} unconverted before any fabrication error (Fig.~\ref{fig:fields}c,
+Table~\ref{tab:designs}). $W^*$ lies 1.4 to \qty{12}{\nm} above $\pmw$
+(Fig.~\ref{fig:fields}b) because the coupling weakens as the bus widens and confines its
+mode better: with the detuning measured on the fields removed, the scans of step (ii) give
+a $\dn_\mathrm{min}$ that falls monotonically with $W_m$ in every design. Then
+Eq.~\eqref{eq:split} has its minimum at
+$W^* \approx \pmw - \dn_\mathrm{min}\,(\partial\dn_\mathrm{min}/\partial W_m)/S_m^2$;
 with the slopes from the scans this predicts offsets of 1.6 to \qty{13}{\nm}, close to the
-1.4 to \qty{12}{\nm} found from the fields. The offset grows with the coupling strength:
-for a narrow access waveguide, the phase-matching point cannot be read off the supermode
-splitting.
+1.4 to \qty{12}{\nm} found. For a narrow access waveguide the phase-matching point
+therefore cannot be read off the supermode splitting. The index model is not affected,
+because it measures the detuning from $W^*$ at every $\Delta W$: it describes a coupler
+phase-matched at $\Delta W = 0$, and its tolerances agree with those of the couplers at
+$\pmw$ to within \qty{0.3}{\nm} \tbd{(check)} (Table~\ref{tab:designs}). Equal isolated
+indices come closer: $\pmw$ lies 0.5 to \qty{1.2}{\nm} (\TE{0}$\to$\TE{1}) and 2.1 to
+\qty{3.0}{\nm} (\TE{0}$\to$\TE{2}) above $\isow$. For \TE{0}$\to$\TE{2} that offset still
+uses part of the detuning budget: built at $\isow$, those couplers keep only
+\tbd{...} of their tolerance (Table~\ref{tab:robust}).
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\textwidth]{figures/report_fieldchecks.pdf}
-  \caption{Mode-field checks (EMode2D). (a) Intensity of the access mode alone
-    along the middle of the silicon, from its gap-side wall; the bus wall is at
-    \qty{200}{\nm}. (b) Offset of $W^*$ from the phase-matched width $W_{pm}$, from the
-    fields (solid), and from the width of equal isolated indices (dashed).
-    (c) Unconverted power of couplers built at $W^*$ with $\Delta W = 0$; dashed: the
-    \qty{-15}{\dB} criterion.}
+  \caption{Mode-field checks (EMode2D). (a) Intensity of the access mode alone along the
+    middle of the silicon, from its gap-side wall, relative to its peak; the bus wall is
+    at \qty{200}{\nm}. (b) Offset of $W^*$ from the phase-matched width $\pmw$ (solid) and
+    from $\isow$ (dashed). (c) Unconverted power of couplers built at $W^*$ with
+    $\Delta W = 0$; dashed: the \qty{-15}{\dB} criterion.}
   \label{fig:fields}
 \end{figure}
 
-\paragraph{Couplers at the phase-matched width.}
-The index-based tolerances assume phase matching at $\Delta W = 0$, which a coupler
-with its bus at $W_{pm}$ has. Rebuilt that way, the couplers' upper supermodes carry 49.9
-to \qty{50.6}{\percent} of their power in the access mode, and at $\Delta W = 0$ less
-than \qty{-38}{\dB} stays unconverted, against \num{-24.2} to \qty{-11.6}{\dB} at $W^*$.
-Their length $L_{pm}$ differs from $L_c$ by less than \qty{3}{\percent}, and their
-tolerances from the fields agree with the index-based ones to within one \qty{0.25}{\nm}
-step (Table~\ref{tab:designs}). The index-based tolerances are therefore right; only the
-minimum-splitting rule misplaces the bus.
-
 \begin{table}[t]
   \centering
-  \caption{Couplers designed by the minimum-splitting rule (EMode2D, \qty{10}{\nm} grid);
-    $W_{pm}$: phase-matched bus width from the fields. Tolerance: largest $|\Delta W|$
-    with $1-\eta \leq \qty{-15}{\dB}$, in steps of \qty{0.25}{\nm}: index-based
-    (re-solved), Eq.~\eqref{eq:fom} (first order), and from the fields of the coupler
-    rebuilt at $W_{pm}$. $1-\eta$ at $W^*$: unconverted power of the coupler built at
-    $W^*$, $\Delta W = 0$, from the fields. C-band: highest unconverted power, 1530 to
-    \qty{1565}{\nm}.}
-  \label{tab:designs}
+  \caption{Robustness of the couplers at $\pmw$ (fields, \qty{1550}{\nm}): tolerance
+    to a uniform width error (as in Table~\ref{tab:designs}), with the bus at $\isow$
+    instead, to an error of the access or the bus width alone, and to a silicon thickness
+    error ($>$: no crossing within $\pm\qty{10}{\nm}$); the tolerance and the lowest
+    unconverted power at $\Delta W = 0$ (over the length) from the mode expansion.}
+  \label{tab:robust}
   \small
-  \setlength{\tabcolsep}{4.5pt}
-  \begin{tabular}{@{}rrrrrrrrrrr@{}}
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{@{}rrrrrrrr@{}}
     \toprule
-    $W_a$ & $W^*$ & $W_{pm}$ & $L_c$ & $\kappa$ & $S_a - S_m$
-      & \multicolumn{3}{c}{Tolerance $\pm\Delta W$ (nm)} & $1-\eta$ at $W^*$ & C-band \\
-    \cmidrule(lr){7-9}
-    (nm) & (nm) & (nm) & (\unit{\um}) & (\unit{\per\um}) & (\num{e-3}/nm)
-      & re-solved & first order & at $W_{pm}$ & (dB) & (dB) \\
+    $W_a$ & \multicolumn{5}{c}{Tolerance (nm)} & \multicolumn{2}{c}{Mode expansion} \\
+    \cmidrule(lr){2-6}\cmidrule(lr){7-8}
+    (nm) & $\pm\Delta W$ & at $\isow$ & access only & bus only & thickness
+      & $\pm\Delta W$ (nm) & $1-\eta$ (dB) \\
     \midrule
-    \inputrows{generated/table_designs.tex}
+    \inputrows{generated/table_robust.tex}
     \bottomrule
   \end{tabular}
 \end{table}
 
-\paragraph{Bandwidth and bend loss.}
-Over the C-band the highest unconverted power lies between \qty{-17.1}{\dB} and
-\qty{-16.2}{\dB} for \TE{0}$\to$\TE{1} and between \qty{-15.8}{\dB} and \qty{-15.3}{\dB}
-for \TE{0}$\to$\TE{2}, with no trend in $W_a$. A \ang{90} bend of the \qty{320}{\nm}
-access waveguide loses \qty{0.05}{\dB} at \qty{3}{\um} radius and \qty{0.001}{\dB} at
-\qty{5}{\um}; wider waveguides lose less than \qty{0.002}{\dB}. Contrary to the
-hypothesis, bend loss does not limit the access width in the studied range for radii of
-\qty{5}{\um} or more.
+\paragraph{Robustness.}
+\tbd{C-band paragraph: worst unconverted power at $\Delta W=0$; tolerance over the band;
+comparison with 2.6 / 2 / 0.6 nm.}
+\tbd{One waveguide: access only vs uniform (first order: 4.24 vs 9.70 nm at 320 nm);
+trend with $W_a$ survives?}
+\tbd{Thickness: ...}
+
+\paragraph{Is it a two-mode coupler?}
+The two single-waveguide modes leave at most \qty{2.8}{\percent} of a supermode's $|E|^2$
+unexplained (\qty{0.35}{\percent} at $W_a = \qty{480}{\nm}$) \tbd{[280]}. That is the
+level of the \qty{-15}{\dB} criterion, so it needs a closer look: fitted with every guided
+mode of both waveguides, \tbd{the residual stays / falls ...}, so \tbd{...}. The
+upper supermode is always in phase across the gap and the lower one in anti-phase, the TE
+fraction stays above 0.93, and the splitting solved at each perturbed geometry agrees with
+the index model within \qty{3}{\percent}. The mode expansion captures \tbd{...} of the
+input power and gives unconverted powers within \tbd{X}\,dB of Eq.~\eqref{eq:eta} at
+$\Delta W = \pm5$ and $\pm\qty{10}{\nm}$, and tolerances within \tbd{X}\,nm. At
+$\Delta W = 0$ it still leaves \tbd{...} unconverted at the best length, a floor set by
+\tbd{...}.
+
+\paragraph{Bend loss.}
+A \ang{90} bend of the \qty{320}{\nm} access waveguide loses \qty{0.05}{\dB} at
+\qty{3}{\um} radius and \qty{0.001}{\dB} at \qty{5}{\um}; wider waveguides lose less than
+\qty{0.002}{\dB}. \tbd{280 nm: ...} These are radiation losses of the bent mode; the
+mismatch between straight and bent modes at each junction is not included.
 
 \paragraph{Reliability.}
-Refining the grid from 20 to \qty{10}{\nm} changes $L_c$ of the \qty{400}{\nm}
-\TE{0}$\to$\TE{1} coupler by \qty{0.4}{\percent} (19.17, 19.74, \qty{19.82}{\um} at 40,
-20, \qty{10}{\nm}) and $W^*$ by \qty{0.9}{\nm}. Less than \qty{0.02}{\percent} of any
-mode's field lies within \qty{300}{\nm} of the window walls. For the conventional \qty{400}{\nm} coupler of
-Ref.~\citep{wang2022corrugated}, $L_c = \qty{19.8}{\um}$ against their \qty{17.0}{\um}, a
-difference that coupling in the S-bends, not modelled here, may explain. For the
-\TM{0}$\to$\TM{1} coupler of Ref.~\citep{dai2013mode} (\qty{400}{\nm} access,
-\qty{1500}{\nm}), the isolated phase-matching bus width comes out at \qty{1035}{\nm},
-against their \qty{1020}{\nm}.
+\tbd{converge step: 20/10/5 nm for 4 couplers: W*, Wpm, offsets, Lc, mismatch, first-order tolerance.} Less than \qty{0.02}{\percent} of any mode's $|E|^2$
+lies within \qty{300}{\nm} of the window walls. For the conventional \qty{400}{\nm}
+coupler of Ref.~\citep{wang2022corrugated}, $L_c = \qty{19.8}{\um}$ against their
+\qty{17.0}{\um}, a difference that coupling in the S-bends, not modelled here, may
+explain. For the \TM{0}$\to$\TM{1} coupler of Ref.~\citep{dai2013mode} (\qty{400}{\nm}
+access, $\lambda = \qty{1500}{\nm}$, their constant material indices), the isolated
+phase-matching bus width comes out at \qty{1035}{\nm} against their \qty{1020}{\nm}, but
+$L_c = \qty{11.4}{\um}$ is 2.5 times their \qty{4.5}{\um} straight section from 3D FDTD
+with S-bends. That difference is too large to put down to the S-bends without simulating
+them, so the length comparison is inconclusive.
 
 \paragraph{Limitations.}
 Only 2D cross-sections are solved: coupling in the S-bends, the bus tapers and
 reflections are not modelled, so a real coupler needs a shorter straight section than
-$L_c$. Thickness, sidewall-angle and gap-only errors are not studied, nor is scattering
-loss, which grows as the access waveguide narrows. The unconverted power is a
-coupler-level figure: the crosstalk of a complete multiplexer needs a propagation
-simulation (EME or FDTD) and remains to be tested.
+$L_\mathrm{pm}$. Sidewall-angle and gap-only errors are not studied, nor is scattering
+loss, which grows as the access waveguide narrows and could set the lower limit that bend
+loss does not. The unconverted power is a coupler-level figure: the crosstalk of a
+complete multiplexer needs a propagation simulation (EME or FDTD) and remains to be
+tested.
 
 % =====================================================================================
 \section{Conclusion}
 
-A narrower access waveguide makes a silicon ADC more tolerant to width errors: from
-$W_a = 480$ to \qty{320}{\nm} the tolerance grows 2.7-fold for \TE{0}$\to$\TE{1}
-($\pm3.0$ to $\pm\qty{8.0}{\nm}$) and 3-fold for \TE{0}$\to$\TE{2} ($\pm1.75$ to
-$\pm\qty{5.25}{\nm}$). The tolerance follows the ratio of coupling to sensitivity mismatch,
-and the coupling grows faster (6.4-fold against 2.3-fold). The
-mode fields confirm the two-mode mechanism and trace the gain to the stronger evanescent
-field of the narrow access mode at the bus. They also show that the coupling weakens as
-the bus widens, which moves the minimum supermode splitting up to \qty{12}{\nm} from
-phase matching, enough to leave about \qty{-12}{\dB} unconverted before any
-fabrication error. The bus width must therefore come from equal isolated indices or the
-field-based even mixture. Rebuilt with the bus at $W_{pm}$, every coupler leaves less than \qty{-38}{\dB}
-unconverted at $\Delta W = 0$ and matches the predicted tolerance to within
-\qty{0.25}{\nm}. Open questions are 3D simulations with the S-bends, other fabrication
-errors, scattering loss and the crosstalk of a full multiplexer.
+\tbd{Rewrite with the final numbers: tolerance gains at 1550 nm and over the C-band;
+one-waveguide and thickness errors; minimum-splitting rule misplaces bus; Wiso costs X percent for
+TE0-TE2, so use Wpm; expansion confirms Eq. 2 to X dB; bend loss limit at 280 nm?;
+open questions.}
 
 {\footnotesize
 \bibliographystyle{unsrtnat}
