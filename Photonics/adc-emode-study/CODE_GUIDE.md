@@ -8,7 +8,7 @@ every design decision behind them. It describes the code as it is in this folder
 | `adc_study.py` | The study itself: parameters, physics formulas, the checks on mode fields and the saved field files, and one method per step. |
 | `solver_emode.py` | The only file that talks to EMode. Builds each cross-section and runs the mode solver. |
 | `plots.py` | The 13 study figures in `results_emode/`. |
-| `report_figures.py` | The four report figures, the rows of Tables 1 and 2, and the numbers quoted in the report text. |
+| `report_figures.py` | The report's results figure (Fig. 2), the rows of Tables 1 and 2, and the numbers quoted in the report text. |
 
 EMode2D is the only solver, so the command line has no solver option.
 Lengths are in nm everywhere unless a name says otherwise (`_um`, `_per_um`, `_dB`).
@@ -863,14 +863,20 @@ Draws every figure whose input exists in `res`: figures 1–7 from the index-bas
 
 ## 6. `report_figures.py`
 
-Writes the report's figures and Tables 1 and 2 from `results_emode/`, reading the saved fields
-with `load_modes` from `adc_study.py`. Paths are relative to the script, so it works from
-any folder. `TEXTWIDTH = 6.5` inches is the drawing width;
-LaTeX scales the figures to the report's 17 cm text width. The `rcParams` block sets
-DejaVu Sans (it ships with matplotlib, so the figures look the same everywhere), small
-report font sizes, 300 dpi for the raster mode maps inside the PDFs, and
-`pdf.fonttype = 42` (embedded TrueType fonts, so the text stays text). Like `plots.py`, it
-switches pyplot to the `Agg` backend after its imports.
+Writes the report's Fig. 2 and Tables 1 and 2 from `results_emode/`, and reads the saved
+fields with `load_modes` from `adc_study.py` for one number of the summary (the bus tail).
+Paths are relative to the script, so it works from any folder. `TEXTWIDTH = 6.5` inches is
+the drawing width; LaTeX scales the figure to the report's 17 cm text width. The `rcParams`
+block sets DejaVu Sans (it ships with matplotlib, so the figures look the same everywhere),
+small report font sizes, 300 dpi, and `pdf.fonttype = 42` (embedded TrueType fonts, so the
+text stays text). Like `plots.py`, it switches pyplot to the `Agg` backend after its
+imports. Fig. 1 (`figures/adc_schematic.svg`, drawn by hand) is not made here; its PDF is
+printed from the SVG with a browser (Chromium), which keeps the text as text.
+
+The earlier report figures of the index-model tolerance curves, the mode maps and the
+field checks are no longer in the report (their numbers are in the text and the tables),
+so this script no longer draws them; `plots.py` still draws the full set of study figures
+in `results_emode/`.
 
 #### `load(folder)`
 Reads `results.json`, in a `with` block.
@@ -889,43 +895,34 @@ has run).
 `{(coupler, W_a): row}` of a list of results.
 
 #### `fig_tradeoff(res)` → Fig. 2, `report_tradeoff.pdf`
-(a) κ, (b) S_a − S_m and (c) Δn_min/(S_a − S_m) against access width, for both couplers.
-
-#### `fig_tolerance(res)` → Fig. 3, `report_tolerance.pdf`
-(a, b) unconverted power against ΔW for every access width (index model), with the solved
-points and the −15 dB line; (c) the tolerance at 1550 nm (solid), over the whole C-band
-(hollow triangles, dashed; once the `band` step has run) and first order (hollow squares,
-dotted). Its legend names the couplers by colour and the kinds by marker, five entries
-instead of six.
-
-#### `fig_modes(res)` → Fig. 4, `report_modes.pdf`
-Three couplers: TE0→TE1 at the narrowest and widest access width and TE0→TE2 at the
-narrowest. Each row shows the access strip alone, the bus strip alone and the two
-supermodes, using the same panel, view and scale-bar functions as `plots.py`. The
-vertical window is the silicon ± 300 nm, and the colour bar takes its scale from the
-first panel's image and hides its outline as `_field_colorbar` does.
-
-#### `fig_fieldchecks(res)` → Fig. 5, `report_fieldchecks.pdf`
-(a) the access mode's evanescent tail (from the TE0→TE1 files; the bus starts 200 nm from
-the access wall; y label shortened so it fits the panel height), (b) W* − W_pm from the
-fields (solid) and W* − W_iso (dashed), (c) the unconverted power of the couplers built
-at W* at ΔW = 0, with the −15 dB line.
+Four panels against access width, one row: (a) κ, (b) S_a − S_m, (c) Δn_min/(S_a − S_m),
+and (d) the tolerance of the couplers at W_pm from the fields at 1550 nm (solid; the index
+model where no `matched` result exists), over the whole C-band (hollow triangles, dashed;
+once the `band` step has run) and first order (hollow squares, dotted). Colours name the
+couplers (legend in (a)); the legend in (d) names the kinds by marker and line. The x tick
+labels are turned upright to fit four panels.
 
 #### `_num(v, fmt, dash="--")`
 A table entry: the value in `fmt`, or a dash when it is missing or not finite.
 
+#### `_tol(r, fmt=".1f")`
+A tolerance entry from a result dict: `--` if missing, and `$\geq$` before a value that
+reached the end of the solved range (`tol_is_lower_bound`), so it is a lower bound.
+
 #### `table_designs(res)` → `generated/table_designs.tex`
-The rows of Table 1, the couplers with the bus at W_pm: W_a, W_pm (whole nm), W* − W_pm,
-L_pm, S_a − S_m, and the tolerance first order, in the index model, from the fields at
-W_pm and over the C-band (`--` until that step has run), then the unconverted power of
-the coupler built at W* (fields). Negative numbers go through `\num{}`, so LaTeX prints a
+The rows of Table 1, the couplers with the bus at W_pm: W_a, W_pm (whole nm, from the
+`matched` step), W* − W_pm, L_pm, S_a − S_m, and the tolerance first order, in the index
+model, from the fields at W_pm and over the C-band (`--` until that step has run; `≥` for
+lower bounds), then the unconverted power of the coupler built at W* (fields). Negative numbers go through `\num{}`, so LaTeX prints a
 proper minus sign.
 
 #### `table_robust(res)` → `generated/table_robust.tex`
 The rows of Table 2: for each coupler at W_pm, the tolerance from the fields, with the bus
-at W_iso instead, with the access alone and the bus alone wrong, the thickness tolerance
-(`>` when it reaches the end of the solved range), the tolerance from the mode expansion,
-and the expansion's lowest unconverted power at ΔW = 0.
+at W_iso instead, with the access alone and the bus alone wrong (`≥` for lower bounds),
+the highest unconverted power for a thickness error within the solved ±10 nm (no
+coupler reaches −15 dB there, so a tolerance column would read "≥ 10" in every row), the
+tolerance from the mode expansion (0 when its floor is above −15 dB), and the expansion's
+lowest unconverted power at ΔW = 0.
 
 #### `write(name, lines)`
 Writes a generated LaTeX file with a "do not edit by hand" header.
@@ -946,7 +943,7 @@ tolerance with the coupling held constant, the detuning against its linear part,
 coupling change); the first-order tolerance with one waveguide wrong; the access TE1
 mode near cutoff; the field checks (residual, splitting, TE fraction, edge fraction,
 signs, the access and bus tails, shares, W*, W_pm, W_iso, the predicted and found W*
-offsets); validation (convergence, Wang, Dai with its length, bends, the index-model
+offsets, both from the corrected W_pm of the `matched` step); validation (convergence, Wang, Dai with its length, bends, the index-model
 C-band, the `converge` step); and the matched results (shares, unconverted power,
 L_pm against L_c, the tolerances from the fields, the index model and the expansion and
 at −20 dB, the expansion's floor and its difference from eq. 2, the residuals with two
@@ -954,11 +951,11 @@ and with every strip mode, W_pm − W_iso, W* − W_pm) and the `iso`, `split`,
 `thickness` and `band` steps.
 
 #### `main()`
-Runs all of the above in order.
+Draws Fig. 2, writes the two tables and prints the summary.
 
-Fixed choices that belong to this report and not to `CFG`: the −15 dB line, the 200 nm
-gap in Fig. 5a, and the 1550 nm design wavelength in `summary`. They match the study as
-run; change them here if the study changes.
+Fixed choices that belong to this report and not to `CFG`: the −15 dB limit and the
+1550 nm design wavelength in `summary`. They match the study as run; change them here if
+the study changes.
 
 ---
 
@@ -1080,6 +1077,20 @@ included, and both test scripts pass.
   overlap matrix and the output read on both strip modes together, which gives a
   captured power of 1.0000 and access plus bus power within a few 10⁻³ of 1 on the test
   double; EMode's modes are much closer to orthogonal.
+
+### 30 Nov: the EMode run of the robustness steps
+
+Every step ran in EMode (`results_emode/`). The cached index-model results for 320 to
+480 nm did not change; the matched couplers were solved again under the `set2|...` key
+and kept their W_pm for 320 to 480 nm, with the same access shares as before. At 280 nm
+the TE0→TE1 W_pm was corrected from the `modes` estimate, 609.0 nm, to 611.8 nm (access
+share 0.497 to 0.514 at ΔW = 0 over all couplers). The report was rebuilt around the couplers at W_pm. Its figures are now Fig. 1
+(the schematic) and one results figure (Fig. 2, four panels); the index-model curves,
+the mode maps and the field-check panels went, because their numbers are in the text and
+Tables 1 and 2, and `report_figures.py` no longer draws them. The mode expansion showed
+that its access and bus powers need not add up to 1 where the two strip modes overlap
+(0.91 to 1.04 at 320 nm): the read-out of a non-orthogonal pair is only defined to a few
+per cent there, which the report states.
 
 The tests in `../tests/` (a test double of `emodeconnection` and two test scripts) are not
 part of the four scripts. They run the whole study through the EMode code path on a

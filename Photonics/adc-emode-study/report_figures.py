@@ -20,9 +20,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.lines import Line2D
 
-import plots
 from adc_study import conversion, load_modes, symmetric_tolerance
-from plots import COUPLER, _field_panel
+from plots import COUPLER
 
 plt.switch_backend("Agg")                         # draw to files only: no windows, works without a display
 
@@ -70,171 +69,63 @@ def by_key(rows):
 
 # ---------------------------------------------------------------------- figures
 def fig_tradeoff(res):
-    """(a) coupling coefficient, (b) sensitivity mismatch, (c) their ratio."""
-    fig, axes = plt.subplots(1, 3, figsize=(TEXTWIDTH, 1.72))
-    panels = [("(a) Coupling coefficient", "$\\kappa$ (µm$^{-1}$)", lambda d: d["kappa_per_um"]),
+    """(a) coupling coefficient, (b) sensitivity mismatch, (c) their ratio, (d) the tolerance
+    of the couplers at W_pm (fields) at 1550 nm and over the C-band, and the first-order
+    estimate."""
+    fig, axes = plt.subplots(1, 4, figsize=(TEXTWIDTH, 1.72))
+    panels = [("(a) Coupling", "$\\kappa$ (µm$^{-1}$)", lambda d: d["kappa_per_um"]),
               ("(b) Sensitivity mismatch", "$S_a - S_m$ (10$^{-3}$ nm$^{-1}$)", lambda d: 1e3 * (d["s_a"] - d["s_b"])),
-              ("(c) Coupling over mismatch", "$\\Delta n_{min}/(S_a - S_m)$ (nm)", lambda d: d["fom_nm"])]
+              ("(c) Their ratio", "$\\Delta n_\\mathrm{min}/(S_a - S_m)$ (nm)", lambda d: d["fom_nm"])]
     for ax, (title, ylab, f) in zip(axes, panels):
         for m in (1, 2):
             ds = sorted((d for d in res["design"] if d["m"] == m), key=lambda d: d["wa"])
             ax.plot([d["wa"] for d in ds], [f(d) for d in ds], "o-", color=f"C{m - 1}", label=COUPLER[m])
         panel_label(ax, title)
-        ax.set_xlabel("Access width $W_a$ (nm)")
         ax.set_ylabel(ylab)
         ax.set_ylim(bottom=0)
-        access_ticks(ax, res)
-    axes[0].legend(loc="upper right")
-    fig.tight_layout(w_pad=1.2)
-    save(fig, "report_tradeoff.pdf")
-
-
-def fig_tolerance(res):
-    """(a, b) unconverted power against width error; (c) tolerance against access width."""
-    lim = -15.0
-    widths = sorted({t["wa"] for t in res["tolerance"]})
-    fig, axes = plt.subplots(1, 3, figsize=(TEXTWIDTH, 1.85), gridspec_kw={"width_ratios": [1, 1, 1.05]})
-    for ax, m, tag in ((axes[0], 1, "(a)"), (axes[1], 2, "(b)")):
-        for t in sorted((t for t in res["tolerance"] if t["m"] == m), key=lambda t: t["wa"]):
-            col = f"C{widths.index(t['wa'])}"
-            ax.plot(t["dw"], t["residual_dB"], color=col, label=f"{t['wa']:.0f} nm")
-            ax.plot([p["dw"] for p in t["points"]],
-                    [10 * np.log10(max(1 - p["eta"], 1e-6)) for p in t["points"]], "o", color=col, ms=3.6)
-        ax.axhline(lim, color="k", lw=0.8, ls=(0, (4, 3)))
-        ax.set_ylim(-40, 0)
-        ax.set_xlim(-20.5, 20.5)
-        ax.set_xticks([-20, -10, 0, 10, 20])
-        ax.set_xlabel("Width error $\\Delta W$ (nm)")
-        panel_label(ax, f"{tag} {COUPLER[m]}")
-    axes[0].set_ylabel("Unconverted power at $L_c$ (dB)")
-    axes[1].legend(title="$W_a$", loc="lower right", fontsize=6, title_fontsize=6.4, ncol=1, handlelength=1.2,
-                   labelspacing=0.25, borderaxespad=0.2)
-    ax = axes[2]
-    band = by_key(res.get("band", []))
+    axes[0].legend(loc="upper right", fontsize=6, handlelength=1.6)
+    ax = axes[3]
+    band, mat = by_key(res.get("band", [])), by_key(res.get("matched", []))
     for m in (1, 2):
         col = f"C{m - 1}"
         ts = sorted((t for t in res["tolerance"] if t["m"] == m), key=lambda t: t["wa"])
         ds = {d["wa"]: d for d in res["design"] if d["m"] == m}
         wa = [t["wa"] for t in ts]
         ax.plot(wa, [ds[w]["tol_cmt"] for w in wa], "s", ls=(0, (1, 1.5)), color=col, mfc="none", ms=3.4)
-        ax.plot(wa, [t["tol"] for t in ts], "o-", color=col)
+        # 1550 nm: the couplers at W_pm (fields) where solved, else the index model
+        ax.plot(wa, [mat[(m, w)]["tol"] if (m, w) in mat else t["tol"] for w, t in zip(wa, ts)], "o-", color=col)
         bw = [w for w in wa if (m, w) in band]
         if bw:
             ax.plot(bw, [band[(m, w)]["tol"] for w in bw], "^", ls=(0, (4, 2)), color=col, mfc="none", ms=3.8)
-    panel_label(ax, "(c) Tolerance at $-$15 dB")
-    ax.set_xlabel("Access width $W_a$ (nm)")
+    panel_label(ax, "(d) Tolerance at $-$15 dB")
     ax.set_ylabel("Tolerance $\\pm\\Delta W$ (nm)")
     ax.set_ylim(0, None)
-    access_ticks(ax, res)
-    # One legend entry per coupler (colour) and per kind of tolerance (marker and line)
-    handles = [Line2D([], [], color=f"C{m - 1}", lw=3, label=COUPLER[m]) for m in (1, 2)]
-    handles += [Line2D([], [], color="0.25", marker="o", label="1550 nm"),
-                Line2D([], [], color="0.25", marker="^", mfc="none", ls=(0, (4, 2)), label="C-band"),
-                Line2D([], [], color="0.25", marker="s", mfc="none", ls=(0, (1, 1.5)), label="first order")]
-    ax.legend(handles=[h for h in handles if h.get_label() != "C-band" or band], loc="upper right", fontsize=5.6,
+    # One legend entry per kind of tolerance (marker and line); the colours are those of (a)
+    handles = [Line2D([], [], color="0.25", marker="o", label="1550 nm"),
+               Line2D([], [], color="0.25", marker="^", mfc="none", ls=(0, (4, 2)), label="C-band"),
+               Line2D([], [], color="0.25", marker="s", mfc="none", ls=(0, (1, 1.5)), label="first order")]
+    ax.legend(handles=[h for h in handles if h.get_label() != "C-band" or band], loc="upper right", fontsize=6,
               handlelength=2.0, labelspacing=0.15, borderaxespad=0.2)
-    fig.tight_layout(w_pad=1.0)
-    save(fig, "report_tolerance.pdf")
-
-
-def fig_modes(res):
-    """Mode gallery: access mode, bus mode and the two supermodes of three nominal couplers."""
-    widths = sorted({d["wa"] for d in res["design"]})
-    rows = [(1, widths[0]), (1, widths[-1]), (2, widths[0])]
-    sets = [load_modes(os.path.join(EMODE, "modes", f"TE0-TE{m}_wa{wa:g}_dw+0.npz")) for m, wa in rows]
-    info = {(r["m"], r["wa"]): r for r in res["modes"] if r["dw"] == 0}
-    views = [xlim for xlim, _ in plots._views([[s] for s in sets], margin=380)]
-    xlim, ylim = views[0], (-110 - 300, 110 + 300)
-    pw = (TEXTWIDTH - 1.25) / 4
-    ph = pw * (ylim[1] - ylim[0]) / (xlim[1] - xlim[0])
-    fig, axes, cax = plots._field_grid(len(rows), 4, pw, ph, left=0.82, right=0.55, top=0.2, bottom=0.05,
-                                       gapw=0.04, gaph=0.06)
-    cols = [("access", "Access strip alone"), ("bus", "Bus strip alone"),
-            ("upper", "Upper supermode"), ("lower", "Lower supermode")]
-    for i, ((m, wa), data) in enumerate(zip(rows, sets)):
-        r, xlim = info[(m, wa)], views[i]
-        for j, (name, title) in enumerate(cols):
-            ax = axes[i, j]
-            _field_panel(ax, data, name, xlim, ylim)
-            for p in ax.patches:
-                p.set_linewidth(0.5)
-            label = f"{data['modes'][name]['neff']:.3f}"
-            if name in ("upper", "lower"):
-                label += f", {100 * r['share_' + name]:.0f} %"
-            ax.text(0.02, 0.94, label, transform=ax.transAxes, va="top", ha="left", fontsize=6.2, color="white")
-            if i == 0:
-                ax.set_title(title, fontsize=7.2, fontweight="bold", loc="left")
-        wb = data["meta"]["cores"][1][1]
-        axes[i, 0].text(-0.04, 0.5, f"{COUPLER[m]}\n$W_a$ {wa:g} nm\nbus {wb:.0f} nm", transform=axes[i, 0].transAxes,
-                        ha="right", va="center", fontsize=6.4, linespacing=1.15)
-    plots._scale_bar(axes[-1, 0], xlim, ylim, length=500)
-    for t in axes[-1, 0].texts[-1:]:
-        t.set_fontsize(5.8)
-    cb = fig.colorbar(axes[0, 0].images[0], cax=cax, ticks=[0, 0.5, 1])
-    cb.set_label("$|E_x|$, scaled to peak", fontsize=6.4)
-    cb.ax.spines["outline"].set_visible(False)    # = cb.outline, which matplotlib 3.10 types as Spines
-    cb.ax.tick_params(length=0, labelsize=6.2)
-    cb.ax.grid(False)
-    save(fig, "report_modes.pdf")
-
-
-def fig_fieldchecks(res):
-    """(a) access-mode tail, (b) W* against the phase-matched width, (c) coupler at W*."""
-    nominal = [r for r in res["modes"] if r["dw"] == 0]
-    gap = 200
-    fig, axes = plt.subplots(1, 3, figsize=(TEXTWIDTH, 1.76))
-    ax = axes[0]
-    for k, wa in enumerate(sorted({r["wa"] for r in nominal})):
-        data = load_modes(os.path.join(EMODE, "modes", f"TE0-TE1_wa{wa:g}_dw+0.npz"))
-        x, y = data["x"], data["y"]
-        j = int(np.argmin(np.abs(y)))
-        ex2 = np.abs(np.real(data["modes"]["access"]["Ex"][:, j])) ** 2
-        u = x - wa / 2
-        keep = (u >= 0) & (u <= gap + 350)
-        ax.plot(u[keep], 10 * np.log10(ex2[keep] / ex2.max() + 1e-12), color=f"C{k}", label=f"{wa:g} nm")
-    ax.axvspan(gap, gap + 350, alpha=0.1, lw=0, zorder=0)
-    ax.text(gap + 10, -1.2, "bus", ha="left", va="top", fontsize=6.4)
-    ax.set_xlim(0, gap + 350)
-    ax.set_ylim(-35, 1)
-    ax.set_xlabel("Distance from access wall (nm)")
-    ax.set_ylabel("Access $|E_x|^2$ (dB)")
-    panel_label(ax, "(a) Evanescent tail")
-    ax.legend(title="$W_a$", loc="upper right", fontsize=5.8, title_fontsize=6.2, handlelength=1.2,
-              labelspacing=0.2, borderaxespad=0.2)
-    ax = axes[1]
-    for m in (1, 2):
-        name, col = COUPLER[m], f"C{m - 1}"
-        sel = sorted((r for r in nominal if r["m"] == m), key=lambda r: r["wa"])
-        wa = [r["wa"] for r in sel]
-        ax.plot(wa, [r["wb_star"] - r["wb_even_fields"] for r in sel], "o-", color=col, label=f"{name}, fields")
-        ax.plot(wa, [r["wb_star"] - r["wb_iso"] for r in sel], "s", ls=(0, (3, 2)), color=col, mfc="none",
-                label=f"{name}, $n_a = n_m$")
-    ax.set_ylim(bottom=0)
-    access_ticks(ax, res)
-    ax.set_xlabel("Access width $W_a$ (nm)")
-    ax.set_ylabel("$W^* - W_\\mathrm{pm}$ (nm)")
-    panel_label(ax, "(b) Offset of $W^*$")
-    ax.legend(loc="upper right", fontsize=5.8, handlelength=2.0, labelspacing=0.2)
-    ax = axes[2]
-    for m in (1, 2):
-        sel = sorted((r for r in nominal if r["m"] == m), key=lambda r: r["wa"])
-        ax.plot([r["wa"] for r in sel], [r["unconverted_fields_dB"] for r in sel], "o-", color=f"C{m - 1}",
-                label=COUPLER[m])
-    ax.axhline(-15, color="k", lw=0.8, ls=(0, (4, 3)))
-    ax.set_ylim(top=-8)
-    access_ticks(ax, res)
-    ax.set_xlabel("Access width $W_a$ (nm)")
-    ax.set_ylabel("Unconverted power (dB)")
-    panel_label(ax, "(c) Built at $W^*$, $\\Delta W = 0$")
-    ax.legend(loc="upper right", fontsize=6)
-    fig.tight_layout(w_pad=1.0)
-    save(fig, "report_fieldchecks.pdf")
+    for ax in axes:
+        ax.set_xlabel("Access width $W_a$ (nm)")
+        access_ticks(ax, res)
+        ax.tick_params(axis="x", labelsize=6, rotation=90)
+    fig.tight_layout(w_pad=0.6)
+    save(fig, "report_tradeoff.pdf")
 
 
 # ----------------------------------------------------------------------- tables
 def _num(v, fmt, dash="--"):
     """A table entry: the value in fmt, or a dash when it is missing or not finite."""
     return dash if v is None or not np.isfinite(v) else format(v, fmt)
+
+
+def _tol(r, fmt=".1f"):
+    """A tolerance entry from a result dict: '--' if missing, '$\\geq$' before a value at
+    the end of the solved range (a lower bound)."""
+    if not r or "tol" not in r:
+        return "--"
+    return ("$\\geq$" if r.get("tol_is_lower_bound") else "") + format(r["tol"], fmt)
 
 
 def table_designs(res):
@@ -252,8 +143,8 @@ def table_designs(res):
             lines.append(
                 f"{d['wa']:.0f} & {wb_pm:.0f} & {d['wb_star'] - wb_pm:.1f} & "
                 f"{_num(r.get('Lc_pm', float('nan')) / 1e3, '.1f')} & {1e3 * (d['s_a'] - d['s_b']):.2f} & "
-                f"{d['tol_cmt']:.1f} & {tol[k]['tol']:.1f} & {_num(r.get('tol'), '.1f')} & "
-                f"{_num(b.get('tol'), '.1f')} & \\num{{{mod[k]['unconverted_fields_dB']:.1f}}} \\\\")
+                f"{d['tol_cmt']:.1f} & {_tol(tol[k])} & {_tol(r)} & "
+                f"{_tol(b)} & \\num{{{mod[k]['unconverted_fields_dB']:.1f}}} \\\\")
         if m == 1:
             lines.append("\\addlinespace")
     write("table_designs.tex", lines)
@@ -261,7 +152,8 @@ def table_designs(res):
 
 def table_robust(res):
     """Table 2: robustness of the couplers at W_pm (fields): the bus at W_iso instead, one
-    waveguide wrong, thickness errors, and the mode expansion."""
+    waveguide wrong, the highest unconverted power for thickness errors within the solved
+    range, and the mode expansion."""
     mat, iso, th = by_key(res.get("matched", [])), by_key(res.get("iso", [])), by_key(res.get("thickness", []))
     split = by_key(res.get("split", []))
     lines = []
@@ -271,11 +163,10 @@ def table_robust(res):
             k = (m, wa)
             r, sp = mat.get(k, {}), split.get(k, {})
             floor = 10 * np.log10(max(1 - r["expansion_best_eta"], 1e-6)) if "expansion_best_eta" in r else None
-            lower = ">" if th.get(k, {}).get("tol_is_lower_bound") else ""
             lines.append(
-                f"{wa:.0f} & {_num(r.get('tol'), '.1f')} & {_num(iso.get(k, {}).get('tol'), '.1f')} & "
-                f"{_num(sp.get('access', {}).get('tol'), '.1f')} & {_num(sp.get('bus', {}).get('tol'), '.1f')} & "
-                f"{lower}{_num(th.get(k, {}).get('tol'), '.1f')} & {_num(r.get('tol_expansion'), '.1f')} & "
+                f"{wa:.0f} & {_tol(r)} & {_tol(iso.get(k))} & {_tol(sp.get('access'))} & {_tol(sp.get('bus'))} & "
+                + (f"\\num{{{max(th[k]['residual_dB']):.1f}}}" if k in th else "--")
+                + f" & {_num(r.get('tol_expansion'), '.1f')} & "
                 + (f"\\num{{{floor:.1f}}}" if floor is not None else "--") + " \\\\")
         if m == 1:
             lines.append("\\addlinespace")
@@ -366,14 +257,15 @@ def summary(res):
             print(f"  TE0-TE{r['m']} {r['wa']:g}: share {r['share_upper']:.3f}, unconverted at W* "
                   f"{r['unconverted_fields_dB']:.1f} dB, W* {r['wb_star']:.1f}, W_even {r['wb_even_fields']:.1f}, "
                   f"W_iso {r['wb_iso']:.1f}")
-    offs = []
+    offs, mat_pm = [], {(x["m"], x["wa"]): x["wb_pm"] for x in res.get("matched", [])}
     for d in res["design"]:
         r = next(x for x in rows if x["m"] == d["m"] and x["wa"] == d["wa"] and x["dw"] == 0)
+        wpm = mat_pm.get((d["m"], d["wa"]), r["wb_even_fields"])       # corrected W_pm where solved
         w, dn = np.array(d["scan_w"]), np.array(d["scan_dn"])
-        dmin = np.sqrt(np.maximum(dn ** 2 - (d["s_b"] * (w - r["wb_even_fields"])) ** 2, 0))
+        dmin = np.sqrt(np.maximum(dn ** 2 - (d["s_b"] * (w - wpm)) ** 2, 0))
         slope = np.polyfit(w, dmin, 1)[0]
-        offs.append((d["m"], d["wa"], -np.interp(r["wb_even_fields"], w, dmin) * slope / d["s_b"] ** 2,
-                     d["wb_star"] - r["wb_even_fields"], bool(np.all(np.diff(dmin) < 0))))
+        offs.append((d["m"], d["wa"], float(-np.interp(wpm, w, dmin) * slope / d["s_b"] ** 2),
+                     d["wb_star"] - wpm, bool(np.all(np.diff(dmin) < 0))))
     print("W* - W_pm predicted / found (nm), coupling falls monotonically:",
           [(m, wa, round(p, 1), round(f, 1), mono) for m, wa, p, f, mono in offs])
 
@@ -457,9 +349,6 @@ def summary(res):
 def main():
     res = load(EMODE)
     fig_tradeoff(res)
-    fig_tolerance(res)
-    fig_modes(res)
-    fig_fieldchecks(res)
     table_designs(res)
     table_robust(res)
     summary(res)

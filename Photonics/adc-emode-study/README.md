@@ -111,7 +111,8 @@ force new solves.
   supermode with every guided strip mode; new steps `iso` (bus at W_iso), `split` (one
   waveguide wrong), `band` (width tolerance over the whole C-band), `thickness` and
   `converge` (20, 10 and 5 nm grids). Rerun from the EMode cache, the `design` and
-  `tolerance` steps need no new solve. Tested on the test double; not yet run in EMode.
+  `tolerance` steps need no new solve. This version has since run in EMode, every
+  step included (`results_emode/`, results below).
 
 ### Changes after reading the EMode documentation (18 Nov)
 
@@ -253,7 +254,7 @@ the gap.
 | `fig12_tolerance_fields` | Unconverted power against width error: the model of step 3 (lines) and the fields (dots). |
 | `fig13_tolerance_matched` | Tolerance with the bus at W* (model) and at the phase-matched width (fields). |
 
-The mode maps (figures 8 to 10 and the report's mode figure) use EMode's own colour
+The mode maps (figures 8 to 10) use EMode's own colour
 scale, matplotlib's `plasma` as in EMode's `plot()`: |Ex| with each mode scaled to its
 own peak, dark where there is no field, and the silicon outlined in white. All other
 figures use matplotlib's default colours: C0 for TE0→TE1, C1 for TE0→TE2, and one default
@@ -261,105 +262,138 @@ colour per access width.
 
 ## Results (EMode2D, 10 nm grid, `results_emode/`)
 
-| Coupler | Access (nm) | Bus W* (nm) | L_c (um) | kappa (1/um) | S_a - S_m (1e-3/nm) | Tolerance (nm) | First-order (nm) | Worst C-band (dB) |
+Index model (steps 2 and 3: the bus at W*, the anticrossing minimum, treated as phase matched):
+
+| Coupler | Access (nm) | Bus W* (nm) | L_c (um) | kappa (1/um) | S_a - S_m (1e-3/nm) | Tolerance (nm) | First-order (nm) | Worst C-band, index model (dB) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| TE0→TE1 | 320 | 697.2 | 7.1 | 0.222 | 2.02 | ±8 | ±9.5 | -17.1 |
-| TE0→TE1 | 360 | 766.7 | 12.0 | 0.130 | 1.76 | ±5.75 | ±6.5 | -16.2 |
-| TE0→TE1 | 400 | 840.8 | 19.8 | 0.079 | 1.42 | ±4.5 | ±4.75 | -16.5 |
-| TE0→TE1 | 440 | 917.0 | 30.3 | 0.052 | 1.11 | ±3.75 | ±4 | -16.4 |
-| TE0→TE1 | 480 | 994.5 | 45.2 | 0.035 | 0.87 | ±3 | ±3.5 | -16.6 |
-| TE0→TE2 | 320 | 1069.4 | 8.5 | 0.185 | 2.79 | ±5.25 | ±5.75 | -15.5 |
-| TE0→TE2 | 360 | 1169.9 | 14.6 | 0.108 | 2.39 | ±3.5 | ±3.75 | -15.3 |
-| TE0→TE2 | 400 | 1278.6 | 24.0 | 0.065 | 1.90 | ±2.75 | ±3 | -15.4 |
-| TE0→TE2 | 440 | 1391.7 | 37.3 | 0.042 | 1.48 | ±2 | ±2.5 | -15.7 |
-| TE0→TE2 | 480 | 1507.0 | 54.2 | 0.029 | 1.17 | ±1.75 | ±2 | -15.8 |
+| TE0→TE1 | 280 | 632.8 | 4.4 | 0.357 | 1.92 | ±12.86 | ±16.44 | -20.9 |
+| TE0→TE1 | 320 | 697.2 | 7.1 | 0.222 | 2.02 | ±8.11 | ±9.70 | -17.1 |
+| TE0→TE1 | 360 | 766.7 | 12.0 | 0.130 | 1.76 | ±5.79 | ±6.52 | -16.2 |
+| TE0→TE1 | 400 | 840.8 | 19.8 | 0.079 | 1.42 | ±4.52 | ±4.93 | -16.5 |
+| TE0→TE1 | 440 | 917.0 | 30.3 | 0.052 | 1.11 | ±3.85 | ±4.11 | -16.4 |
+| TE0→TE1 | 480 | 994.5 | 45.2 | 0.035 | 0.87 | ±3.14 | ±3.54 | -16.6 |
+| TE0→TE2 | 280 | 982.5 | 5.1 | 0.306 | 2.52 | ±9.66 | ±10.71 | -17.4 |
+| TE0→TE2 | 320 | 1069.4 | 8.5 | 0.185 | 2.79 | ±5.39 | ±5.85 | -15.5 |
+| TE0→TE2 | 360 | 1169.9 | 14.6 | 0.108 | 2.39 | ±3.63 | ±3.97 | -15.3 |
+| TE0→TE2 | 400 | 1278.6 | 24.0 | 0.065 | 1.90 | ±2.77 | ±3.05 | -15.4 |
+| TE0→TE2 | 440 | 1391.7 | 37.3 | 0.042 | 1.48 | ±2.24 | ±2.51 | -15.7 |
+| TE0→TE2 | 480 | 1507.0 | 54.2 | 0.029 | 1.17 | ±1.96 | ±2.19 | -15.8 |
 
-"Worst C-band" is the highest unconverted power between 1530 and 1565 nm. The
-tolerance is the largest |dW| with at most -15 dB unconverted power at the nominal
-coupler length.
+Couplers rebuilt at the phase-matched width W_pm (`matched`, fields), and their robustness (`band`, `iso`, `split`, `thickness`; all tolerances at -15 dB unconverted power, read between grid points):
 
-Checks from the same run:
+| Coupler | Access (nm) | W_pm (nm) | L_pm (um) | Tolerance 1550 nm | Tolerance C-band | Worst C-band at dW = 0 (dB) | Bus at W_iso | Access only | Bus only | Worst at ±10 nm thickness (dB) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| TE0→TE1 | 280 | 611.8 | 4.19 | ≥ ±10.00 | ±8.30 | -21.0 | ±6.83 | ±5.27 | ≥ ±10.00 | -24.1 |
+| TE0→TE1 | 320 | 686.1 | 6.90 | ±8.04 | ±4.59 | -17.1 | ±7.52 | ±3.72 | ±6.56 | -18.1 |
+| TE0→TE1 | 360 | 761.1 | 11.98 | ±5.70 | ±2.00 | -16.2 | ±4.93 | ±2.90 | ±5.32 | -17.1 |
+| TE0→TE1 | 400 | 837.2 | 19.71 | ±4.58 | ±1.55 | -16.4 | ±3.66 | ±2.24 | ±4.24 | -16.7 |
+| TE0→TE1 | 440 | 914.7 | 30.48 | ±3.67 | ±1.17 | -16.4 | ±2.96 | ±1.96 | ±3.80 | -16.9 |
+| TE0→TE1 | 480 | 992.7 | 44.56 | ±3.13 | ±1.03 | -16.6 | ±2.62 | ±1.70 | ±3.41 | -17.2 |
+| TE0→TE2 | 280 | 956.5 | 4.84 | ±7.45 | ±3.85 | -17.9 | ±7.60 | ±4.32 | ±9.47 | -17.6 |
+| TE0→TE2 | 320 | 1057.6 | 8.29 | ±5.29 | ±0.55 | -15.4 | ±3.71 | ±3.22 | ±8.02 | -15.7 |
+| TE0→TE2 | 360 | 1164.3 | 14.50 | ±3.63 | ±0.11 | -15.1 | ±2.17 | ±2.41 | ±6.50 | -15.3 |
+| TE0→TE2 | 400 | 1275.6 | 23.98 | ±2.74 | ±0.14 | -15.2 | ±1.63 | ±1.93 | ±5.47 | -15.4 |
+| TE0→TE2 | 440 | 1389.6 | 37.15 | ±2.26 | ±0.20 | -15.4 | ±1.35 | ±1.61 | ±4.68 | -15.6 |
+| TE0→TE2 | 480 | 1505.6 | 54.39 | ±1.94 | ±0.25 | -15.6 | ±1.23 | ±1.41 | ±4.20 | -15.7 |
 
-- Mesh convergence of the 400 nm TE0→TE1 coupler: L_c = 19.17, 19.74 and 19.82 um and
-  W* = 844.6, 841.7 and 840.8 nm at 40, 20 and 10 nm grid.
-- Wang et al. 2022 report 17.0 um for their conventional TE0→TE1 coupler with a
-  400 nm access waveguide. This run gives L_c = 19.8 um.
-- Dai et al. 2013 use a 1020 nm bus for TM0→TM1 (400 nm access, 1500 nm, constant
-  indices 3.455 and 1.445). Isolated phase matching in this run gives 1034.95 nm.
+Checks of the two-mode picture on the same couplers (`matched`): the two-mode residual (share of a supermode's |E|^2 the two strip modes do not explain), the residual left by every guided strip mode, and the mode expansion (every mode of the coupler section, abrupt junctions):
 
-### Mode-field check (`--steps modes`)
-
-The coupling is the intended two-mode coupling, and it is stronger for narrow access
-waveguides for the expected reason:
-
-- The two strip modes explain every supermode to within 2.8 % of its field (largest
-  for 320 nm access, at most 0.35 % at 480 nm). The upper supermode has the strips in
-  phase and the lower in anti-phase in every case. TE fraction at least 0.93; at most
-  0.02 % of a field lies within 300 nm of the window walls.
-- The supermode splitting solved at each exact geometry agrees with the anticrossing
-  fits to within 2.9 %.
-- The access mode alone has |Ex|^2 at the bus edge of -12.4 dB (320 nm), -14.8,
-  -17.3, -19.4 and -21.0 dB (480 nm) relative to its peak.
-
-But W*, the anticrossing minimum, is not where the supermodes are an even mixture:
-
-| Coupler | Access (nm) | W* (nm) | W_iso (nm) | Even mixture W_pm (nm) | Access share at W* | Unconverted at W*, dW = 0 (dB) |
+| Coupler | Access (nm) | Residual, two modes (%) | Residual, all guided modes (%) | Captured power | Expansion: lowest 1 - eta at dW = 0 (dB) | Expansion tolerance (nm) |
 | --- | --- | --- | --- | --- | --- | --- |
+| TE0→TE1 | 280 | 7.40 | 6.05 | 0.9871 | -10.5 | ±0.00 |
+| TE0→TE1 | 320 | 2.50 | 2.07 | 0.9944 | -14.8 | ±0.00 |
+| TE0→TE1 | 360 | 1.09 | 0.99 | 0.9979 | -19.9 | ±2.68 |
+| TE0→TE1 | 400 | 0.69 | 0.50 | 0.9994 | -22.8 | ±3.15 |
+| TE0→TE1 | 440 | 0.45 | 0.32 | 0.9997 | -26.4 | ±3.19 |
+| TE0→TE1 | 480 | 0.31 | 0.21 | 0.9998 | -28.9 | ±3.08 |
+| TE0→TE2 | 280 | 8.37 | 6.78 | 0.9830 | -9.7 | ±0.00 |
+| TE0→TE2 | 320 | 2.75 | 2.17 | 0.9939 | -14.8 | ±0.00 |
+| TE0→TE2 | 360 | 1.25 | 0.81 | 0.9983 | -19.0 | ±1.60 |
+| TE0→TE2 | 400 | 0.78 | 0.50 | 0.9992 | -22.6 | ±1.95 |
+| TE0→TE2 | 440 | 0.51 | 0.34 | 0.9996 | -26.4 | ±1.97 |
+| TE0→TE2 | 480 | 0.35 | 0.19 | 0.9998 | -28.1 | ±1.76 |
+
+Bus placement at dW = 0 (`modes` at W*, `matched` for W_pm):
+
+| Coupler | Access (nm) | W* (nm) | W_iso (nm) | W_pm (nm) | Access share at W* | Unconverted at W* (dB) |
+| --- | --- | --- | --- | --- | --- | --- |
+| TE0→TE1 | 280 | 632.8 | 615.5 | 611.8 | 0.31 | -8.6 |
 | TE0→TE1 | 320 | 697.2 | 685.7 | 686.1 | 0.37 | -11.6 |
 | TE0→TE1 | 360 | 766.7 | 760.0 | 761.1 | 0.41 | -15.0 |
 | TE0→TE1 | 400 | 840.8 | 836.1 | 837.2 | 0.43 | -17.2 |
 | TE0→TE1 | 440 | 917.0 | 913.4 | 914.7 | 0.45 | -19.4 |
 | TE0→TE1 | 480 | 994.5 | 991.6 | 992.7 | 0.45 | -20.5 |
+| TE0→TE2 | 280 | 982.5 | 959.3 | 956.5 | 0.32 | -8.7 |
 | TE0→TE2 | 320 | 1069.4 | 1055.1 | 1057.6 | 0.38 | -12.6 |
 | TE0→TE2 | 360 | 1169.9 | 1161.2 | 1164.3 | 0.43 | -16.6 |
 | TE0→TE2 | 400 | 1278.6 | 1272.8 | 1275.6 | 0.45 | -20.0 |
 | TE0→TE2 | 440 | 1391.7 | 1387.3 | 1389.6 | 0.46 | -22.0 |
 | TE0→TE2 | 480 | 1507.0 | 1503.5 | 1505.6 | 0.47 | -24.2 |
 
-W_iso is the bus width at which the isolated strips have equal n_eff (step 2's
-"isolated" column, now on the PCHIP curve). The even-mixture width from the fields lies
-0.4 to 1.2 nm above it for TE0→TE1 and 2.1 to 3.0 nm above it for TE0→TE2 (W_iso is
-known to about 0.3 nm), while W* is 1.4 to 12 nm wider. The
-coupling weakens as the bus widens, and that moves the minimum of dn_s away from
-phase matching; the narrower the access waveguide, the stronger the coupling and the
-larger the shift. A coupler built at W* is therefore detuned before any fabrication
-error, by most for the narrowest access widths. The tolerances in the table above
-assume full conversion at dW = 0, that is, a coupler at the phase-matched width, not
-at W*. The `matched` step solves those couplers directly:
+Grid convergence (`converge`):
 
-### Couplers at the phase-matched width (`--steps matched`)
-
-| Coupler | Access (nm) | W_pm (nm) | Access share at dW = 0 | L_pm (um) | L_c at W* (um) | Unconverted at dW = 0 (dB) | Tolerance at W*, model (nm) | Tolerance at W_pm, fields (nm) |
+| Coupler | Access (nm) | Grid (nm) | W_iso (nm) | W* (nm) | W_pm (nm) | L_c (um) | S_a - S_m (1e-3/nm) | First-order tolerance (nm) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| TE0→TE1 | 320 | 686.1 | 0.506 | 6.90 | 7.08 | -38.5 | ±8 | ±8 |
-| TE0→TE1 | 360 | 761.1 | 0.501 | 11.98 | 12.05 | -52.2 | ±5.75 | ±5.5 |
-| TE0→TE1 | 400 | 837.2 | 0.505 | 19.71 | 19.82 | -40.9 | ±4.5 | ±4.5 |
-| TE0→TE1 | 440 | 914.7 | 0.501 | 30.48 | 30.31 | -58.2 | ±3.75 | ±3.5 |
-| TE0→TE1 | 480 | 992.7 | 0.499 | 44.56 | 45.17 | -55.1 | ±3 | ±3 |
-| TE0→TE2 | 320 | 1057.6 | 0.505 | 8.29 | 8.48 | -39.6 | ±5.25 | ±5.25 |
-| TE0→TE2 | 360 | 1164.3 | 0.503 | 14.50 | 14.61 | -45.3 | ±3.5 | ±3.5 |
-| TE0→TE2 | 400 | 1275.6 | 0.501 | 23.98 | 24.02 | -56.8 | ±2.75 | ±2.5 |
-| TE0→TE2 | 440 | 1389.6 | 0.500 | 37.15 | 37.26 | < -60 | ±2 | ±2.25 |
-| TE0→TE2 | 480 | 1505.6 | 0.500 | 54.39 | 54.20 | < -60 | ±1.75 | ±1.75 |
+| TE0→TE1 | 320 | 20 | 686.39 | 698.20 | 686.38 | 7.087 | 2.268 | ±8.63 |
+| TE0→TE1 | 320 | 10 | 685.79 | 697.22 | 685.97 | 7.081 | 2.087 | ±9.38 |
+| TE0→TE1 | 320 | 5 | 685.57 | 697.08 | 685.75 | 7.085 | 2.087 | ±9.38 |
+| TE0→TE1 | 480 | 20 | 993.21 | 995.18 | 993.85 | 44.634 | 0.880 | ±3.53 |
+| TE0→TE1 | 480 | 10 | 991.90 | 994.48 | 992.72 | 45.171 | 0.875 | ±3.51 |
+| TE0→TE1 | 480 | 5 | 991.54 | 994.37 | 992.50 | 45.322 | 0.874 | ±3.50 |
+| TE0→TE2 | 320 | 20 | 1056.67 | 1070.60 | 1058.53 | 8.483 | 3.046 | ±5.37 |
+| TE0→TE2 | 320 | 10 | 1055.09 | 1069.37 | 1057.61 | 8.475 | 2.826 | ±5.79 |
+| TE0→TE2 | 320 | 5 | 1054.67 | 1069.11 | 1057.35 | 8.480 | 2.827 | ±5.78 |
+| TE0→TE2 | 480 | 20 | 1505.76 | 1508.31 | 1506.98 | 53.738 | 1.239 | ±2.08 |
+| TE0→TE2 | 480 | 10 | 1503.57 | 1507.04 | 1505.61 | 54.205 | 1.174 | ±2.18 |
+| TE0→TE2 | 480 | 5 | 1503.31 | 1506.81 | 1505.26 | 54.381 | 1.172 | ±2.18 |
 
-The W_pm estimated in the `modes` step needed no correction: one solve at each found
-an even mixture. Rebuilt there, every coupler leaves less than -38 dB unconverted at
-dW = 0 (against -11.6 to -24.2 dB at W*), L_pm differs from L_c by less than 3 %, and
-the tolerance from the fields agrees with the model's to within one 0.25 nm step. The
-model's tolerances are therefore right for couplers built at W_pm; what the
-minimum-splitting rule gets wrong is the bus width.
+Bend loss per 90° (dB): 280 nm: 0.99 at 3 um, 0.21 at 5 um, 0.0026 at 10 um; 320 nm: 0.051 at 3 um, 0.0011 at 5 um, 4.8e-08 at 10 um; 360 nm: 0.0018 at 3 um, 3.4e-06 at 5 um, 3.1e-13 at 10 um; wider access waveguides lose less than 2e-6 dB at 5 um.
+
+What the run shows (the report, `../mdm-design-study/report.tex`, discusses each point):
+
+- From 480 to 320 nm access the coupling grows 6.4-fold and the sensitivity mismatch
+  2.3 to 2.4-fold; below 320 nm the access sensitivity stops rising, so at 280 nm the
+  ratio is 4.6 to 4.9 times that at 480 nm. The tolerance of the couplers at W_pm grows
+  from ±3.13 to ±8.04 nm (TE0→TE1) and from ±1.94 to ±5.29 nm (TE0→TE2) at 1550 nm.
+- Over the C-band the TE0→TE1 tolerance grows from ±1.03 to ±4.59 nm (±8.30 at 280 nm);
+  the TE0→TE2 couplers keep only ±0.11 to ±0.55 nm for 320 to 480 nm (±3.85 at 280 nm),
+  because they leave -15.1 to -15.6 dB unconverted at 1530 nm even without a width
+  error.
+- An error of the access alone leaves 46 to 73 % of the uniform tolerance; the bus
+  alone is tolerated within 20 % of it or better; ±10 nm of thickness leaves at most
+  -15.3 dB unconverted.
+- W* lies 1.4 to 12 nm above W_pm for 320 to 480 nm access and 21 to 26 nm at 280 nm.
+  Built at W_iso instead of W_pm, the couplers keep 80 to 94 % (TE0→TE1) and 60 to 70 %
+  (TE0→TE2) of their tolerance for 320 to 480 nm access.
+- The two-mode residual is 0.3 to 8.4 %, and every guided strip mode together removes
+  only part of it: no third guided mode takes part. The isolated access and bus modes
+  overlap (field overlap 0.06 at 480 nm, 0.26 at 320 nm, 0.34 at 280 nm for TE0→TE1).
+  The mode expansion confirms the two-mode tolerance at 480 nm but finds an unconverted
+  floor at dW = 0 that rises from -28 to -29 dB (480 nm) to -15 dB (320 nm) and -10 dB
+  (280 nm) for abrupt junctions; where the modes overlap, its access and bus powers add
+  up to 0.91 to 1.04 (320 nm), so the read-out itself is uncertain by a few per cent.
+  Below about 360 nm the coupler-level numbers need a propagation simulation with the
+  S-bends.
+- From 10 to 5 nm grid, the first-order tolerance changes by less than 0.3 %, L_c by
+  0.33 %, the bus widths by at most 0.4 nm and the offsets W* - W_pm and W_pm - W_iso by
+  at most 0.17 nm. The slopes from the width sweep differ from local differences by up
+  to 3 % (TE0→TE1, 320 nm), which affects only the first-order estimate.
+- Benchmarks: L_c = 19.8 um against 17.0 um for Wang et al.'s conventional 400 nm
+  coupler; for Dai et al.'s TM0→TM1 coupler the isolated phase-matching bus width is
+  1035 nm against their 1020 nm, but L_c = 11.4 um is 2.5 times their 4.5 um straight
+  section from 3D FDTD with S-bends.
 
 ## Limits of the method
 
 - 2D cross-sections only. Coupling in the S-bends, the tapers between bus sections
   and reflections are not modelled. A real coupler needs a shorter straight section
-  than L_c.
-- Two-mode model. Power lost to other modes and to radiation is ignored.
-- The nominal bus width is the anticrossing minimum W*. The mode fields show it is
-  wider than the phase-matched width, by 1.4 to 12 nm in the EMode run (most for
-  narrow access), so the bus widths in the first columns of the summary table are too
-  wide by that much. Use W_pm (`bus_width_phase_matched_nm` after the `matched` step),
-  the even-mixture width from the `modes` step, or W_iso for a layout.
+  than L_c, and the size of the junction floor the mode expansion finds for narrow
+  access waveguides depends on the S-bends.
+- The two-mode formula ignores the overlap of the two waveguides' modes and their
+  mutual distortion; the mode expansion includes both but uses abrupt junctions.
+- The bus widths W* of the index-model table are too wide (see above); use W_pm
+  (`bus_width_phase_matched_nm` in `summary.csv`) for a layout.
 - The unconverted power is a coupler-level number. Channel crosstalk in a complete
   multiplexer needs a propagation simulation (EME or FDTD).
-- Only width errors are studied. Silicon thickness and sidewall angle also vary.
+- Width, one-waveguide and thickness errors are studied; sidewall angle and gap-only
+  errors are not.
