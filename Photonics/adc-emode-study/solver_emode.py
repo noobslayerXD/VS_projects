@@ -5,8 +5,9 @@ Every call here is an EMode2D function (no EME, no FEM, nothing that needs an
 EMode3D licence). Two kinds of finite-difference mode (FDM) solve are used:
 
     modes()        straight cross-section with one or two silicon strips
-    mode_fields()  the same solve, also returning the mode fields (x, y, Ex, Ey)
+    mode_fields()  the same solve, also returning the mode fields (x, y, Ex, Ey, Hx, Hy)
     bend_loss()    one strip in a bend (cylindrical bend solver with a PML)
+    clad_index()   the cladding's refractive index at a wavelength
 
 The calls follow the EMode documentation, checked page by page (version 1.0.8):
 
@@ -15,10 +16,13 @@ The calls follow the EMode documentation, checked page by page (version 1.0.8):
   Solver analysis     FDM(verbose=False), refractive_index() (returns [n_x, n_y, n_z])
   File management     get('effective_index' | 'TE_fraction' | 'loss_dB_per_m' |
                       'BC' | 'PML_indices' | 'emode_version'), close()
-  Fields              get_grid() (Grid: cell-centre x, y) and get_fields(['Ex', 'Ey'])
-                      (Field: array [field, mode, x, y], field_names). EMode scales
-                      every mode to carry 1 W: (1/2) Re integral of (E x H*).z = 1 W.
+  Fields              get_grid() (Grid: cell-centre x, y) and get_fields(['Ex', 'Ey',
+                      'Hx', 'Hy']) (Field: array [field, mode, x, y], field_names). EMode
+                      scales every mode to carry 1 W: (1/2) Re integral of (E x H*).z = 1 W.
                       Reading x, y or fields through get() is deprecated.
+  Variables           subpixel_avg: sub-pixel averaging of the permittivity at shape
+                      boundaries, so a wall between grid lines (a width error of a few
+                      nm on a 10 nm grid) changes the result smoothly.
   Examples            'Straight Waveguide Convergence' (straight solves, '00' walls),
                       'Bend Mode Solvers', 'Bending: SiN' and 'Ring Resonator Design'
                       (bends), 'Scattering loss: Laser' (MaterialProperties)
@@ -121,22 +125,24 @@ class EModeSolver:
                 so their fields can be compared point by point.
         Returns (n_eff, TE_fraction, fields), sorted by decreasing n_eff. `fields` holds
         x and y (1D, nm, in the caller's coordinates: the strips at their given x, the
-        silicon from -h_si/2 to +h_si/2) and Ex and Ey as arrays (mode, x, y), as EMode
-        gives them: each mode scaled to carry 1 W.
+        silicon from -h_si/2 to +h_si/2) and Ex, Ey, Hx and Hy as arrays (mode, x, y), as
+        EMode gives them: each mode scaled to carry 1 W, E and H of a mode with one phase.
         """
         neff, te, order, shift, window_height = self._straight(cores, wavelength, num_modes, frame)
         # The package types every call's result as one union; these two return a Grid and a
         # Field. The quotes keep the cast to the type checker: nothing is looked up at run time.
         grid = cast("emc.Grid", self.em.get_grid())
-        data = cast("emc.Field", self.em.get_fields(["Ex", "Ey"]))
+        data = cast("emc.Field", self.em.get_fields(["Ex", "Ey", "Hx", "Hy"]))
         x = np.real(grid.x).astype(float) - shift         # cell centres (real: no PML here)
         y = np.real(grid.y).astype(float) - window_height / 2
         field = np.asarray(data.field)                    # [field, mode, x, y]
         if field.shape[1:] != (len(neff), x.size, y.size):
             raise RuntimeError(f"EMode returned fields of shape {field.shape} for {len(neff)} modes "
                                f"on a {x.size} x {y.size} grid")
-        ex, ey = (field[data.field_names.index(c)][order] for c in ("Ex", "Ey"))
-        return neff[order], te[order], {"x": x, "y": y, "Ex": ex, "Ey": ey}
+        out = {"x": x, "y": y}
+        for c in ("Ex", "Ey", "Hx", "Hy"):
+            out[c] = field[data.field_names.index(c)][order]
+        return neff[order], te[order], out
 
     def _straight(self, cores, wavelength, num_modes, frame=None):
         """Set up and solve one straight cross-section (see modes()).
@@ -168,6 +174,7 @@ class EModeSolver:
             # needed for the TM benchmark. Setting it also switches off 'auto'.
             boundary_condition="00",
             background_material=clad_mat,                 # oxide below, beside and above the silicon
+            subpixel_avg=True,                            # walls between grid lines: averaged permittivity
             max_effective_index=0)                        # 0: highest index in the window
         for i, (c, w) in enumerate(cores):
             em.shape(name=f"core{i}", material=core_mat, width=w, height=self.h_si,
@@ -198,8 +205,7 @@ class EModeSolver:
         loss of a 90 degree bend is loss_dB_per_m * (pi/2) * radius.
         """
         em = self.em
-        n_clad = float(np.real(np.ravel(np.asarray(em.refractive_index(material=self.clad,
-                                                                       wavelength=wavelength)))[0]))
+        n_clad = self.clad_index(wavelength)
         caustic = radius * (n_guess / n_clad - 1)
         d_west = width / 2 + self._snap(self.side_margin)
         d_east = max(width / 2 + self._snap(self.side_margin), caustic + self.caustic_clearance)
@@ -264,6 +270,14 @@ class EModeSolver:
             print(f"  warning: negative loss {loss[i]:.3g} dB/m (PML truncation error) "
                   f"for W = {width}, R = {radius}")
         return float(neff[i] * scale), float(loss[i] * scale)
+
+    def clad_index(self, wavelength):
+        """Refractive index of the cladding at `wavelength` (nm): the database oxide, or the
+        constant index when fixed_indices is set."""
+        if self.fixed_indices:
+            return float(self.fixed_indices[1])
+        n = self.em.refractive_index(material=self.clad, wavelength=wavelength)   # [n_x, n_y, n_z]
+        return float(np.real(np.ravel(np.asarray(n))[0]))
 
     def describe(self):
         """One line on the EMode session and the last solve, for the 'check' step."""

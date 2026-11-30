@@ -31,7 +31,14 @@ that share power between the two strips. Their index difference is dn_s.
    That checks the two-mode picture behind step 2 directly on the fields, and gives
    the bus width W_pm at which the supermodes are an even mixture (phase matching).
 5. Phase-matched couplers ('matched' step): each coupler is rebuilt with its bus at
-   W_pm and its tolerance is taken from the fields.
+   W_pm and its tolerance is taken from the fields. The same solves also give a mode
+   expansion of the straight section (every mode of the coupler cross-section, with E
+   and H), an independent check of the two-mode formula, and a fit of each supermode
+   with every guided mode of the two strips (is a third mode taking part?).
+6. Robustness of the phase-matched couplers, all from the fields: the bus at W_iso
+   instead ('iso'), an error on one waveguide only ('split'), the whole C-band with
+   width errors ('band'), silicon thickness errors ('thickness'), and the grid
+   convergence of the main quantities ('converge').
 
 Usage
 -----
@@ -40,9 +47,11 @@ Usage
     python adc_study.py                          # full study
     python adc_study.py --steps modes,plots      # add the mode fields to a finished run
     python adc_study.py --steps matched,plots    # tolerance with the bus at the phase-matched width
+    python adc_study.py --steps iso,split,band,thickness,converge   # robustness of those couplers
     python adc_study.py --steps plots            # redraw figures from saved results
 
-Steps: check, sweep, design, tolerance, wavelength, bend, validate, modes, matched, plots.
+Steps: check, sweep, design, tolerance, wavelength, bend, validate, modes, matched, iso,
+split, band, thickness, converge, plots.
 Every mode solve is done by EMode2D (solver_emode.py). Results go to
 results_emode/ next to this script (or --out). Solved
 cross-sections are cached in its cache.json, so a rerun only solves what is new.
@@ -66,15 +75,16 @@ from scipy.optimize import brentq
 CFG: dict[str, Any] = {
     "wavelength": 1550,                      # design wavelength
     "gap": 200,                              # coupling gap = smallest feature allowed in this study
-    "access_widths": [320, 360, 400, 440, 480],   # access widths to compare
+    "access_widths": [280, 320, 360, 400, 440, 480],   # access widths to compare
     "baseline": 400,                         # conventional access width used in the literature
-    "access_sweep": (280, 520, 20),          # isolated-strip sweep for TE0: start, stop, step
+    "access_sweep": (240, 520, 20),          # isolated-strip sweep for TE0: start, stop, step
     "bus_sweep": (600, 1700, 50),            # isolated-strip sweep for TE1, TE2: start, stop, step
     "scan_half_range": 30, "scan_step": 10,     # anticrossing scan of the bus width: +/- range, step
     "width_errors": [-20, -10, 0, 10, 20],   # uniform width errors dW that are re-solved
     "wavelengths": [1500, 1530, 1550, 1565, 1600],
     "c_band": (1530, 1565),
     "residual_limit_dB": -15.0,              # tolerance criterion on the unconverted power
+    "tolerance_step": 0.01,                  # nm, grid on which a tolerance crossing is read
     "bend_radii": [3000, 5000, 10000],       # S-bend radii for the access waveguide
     "resolution": 10,                        # grid step
     "convergence_resolutions": [40, 20, 10], # for the mesh-convergence check
@@ -83,12 +93,19 @@ CFG: dict[str, Any] = {
     "mode_errors": [-10, 0, 10],             # width errors dW whose mode fields are saved ('modes' step)
     "mode_crop": 600,                        # cladding kept around the strips in the saved fields
     "matched_errors": [-10, -5, 0, 5, 10],   # width errors for the couplers rebuilt at the phase-matched width
+    "split_errors": [-10, 10],               # width errors of the access alone and of the bus alone ('split')
+    "thickness_errors": [-10, 10],           # silicon thickness errors ('thickness')
+    "band_wavelengths": [1530, 1550, 1565],  # C-band edges and centre ('band')
+    "band_errors": [-10, 0, 10],             # width errors solved at the other band wavelengths
+    "converge_designs": [[1, 320], [1, 480], [2, 320], [2, 480]],   # (coupler, W_a) of the 'converge' step
+    "converge_resolutions": [20, 10, 5],     # grids of the 'converge' step
 }
 QUICK: dict[str, Any] = {            # coarse settings for a first look
     "access_widths": [320, 400, 480], "width_errors": [-10, 0, 10],
     "wavelengths": [1530, 1550, 1565], "bus_sweep": (600, 1700, 100),
     "access_sweep": (280, 520, 40), "scan_half_range": 20,
     "resolution": 20, "convergence_resolutions": [40, 20],
+    "converge_designs": [[1, 320]], "converge_resolutions": [40, 20],
 }
 N_GUIDED = 1.46        # modes with n_eff below this are not guided in oxide cladding
 
@@ -134,15 +151,95 @@ def read_json(path):
         return json.load(f)
 
 
-def symmetric_tolerance(dw, residual_dB, limit_dB):
-    """Largest |dW| such that the residual stays below the limit for all smaller |dW|."""
-    tol = 0.0
-    for t in sorted(set(np.round(np.abs(dw), 6))):
-        if (residual_dB[np.abs(dw) <= t + 1e-9] <= limit_dB).all():
-            tol = float(t)
+def tolerance_sides(dw, residual_dB, limit_dB):
+    """The error range (lo, hi), lo <= 0 <= hi, inside which the residual stays at or below
+    the limit, each end interpolated linearly between the two points of dw around the
+    crossing. A side on which the residual never crosses ends at the end of dw."""
+    dw, r = np.asarray(dw, dtype=float), np.asarray(residual_dB, dtype=float)
+    ends = []
+    for side in (-1.0, 1.0):
+        sel = side * dw >= -1e-9
+        a, v = side * dw[sel], r[sel]
+        o = np.argsort(a)
+        a, v = a[o], v[o]
+        bad = np.flatnonzero(v > limit_dB)
+        if len(bad) == 0:
+            t = a[-1]
+        elif bad[0] == 0:
+            t = 0.0
         else:
-            break
-    return tol
+            i = bad[0]
+            t = a[i - 1] + (limit_dB - v[i - 1]) * (a[i] - a[i - 1]) / (v[i] - v[i - 1])
+        ends.append(side * float(t))
+    return ends[0], ends[1]
+
+
+def symmetric_tolerance(dw, residual_dB, limit_dB):
+    """Largest |dW| such that the residual stays at or below the limit for every smaller
+    |dW| on both sides (crossings interpolated, see tolerance_sides). If dw holds only
+    dW >= 0, the tolerance of that side."""
+    dw = np.asarray(dw, dtype=float)
+    lo, hi = tolerance_sides(dw, residual_dB, limit_dB)
+    return float(hi) if dw.min() >= -1e-9 else float(min(-lo, hi))
+
+
+def fit_tolerance(x, pts, length, wavelength, limit_dB, step, keep_every=10):
+    """Quadratic fits of dn_min and dn_det over the errors x of the solved points pts
+    (dicts with 'dn_min' and 'dn_det'), the unconverted power 1 - eta of a coupler of the
+    given length on a grid of `step` nm, and the tolerance read from it. Returns a dict:
+    the fit coefficients (highest power first), the curve (every keep_every-th point),
+    tol (symmetric), tol_lo and tol_hi (the two ends) and tol_is_lower_bound."""
+    x = np.asarray(x, dtype=float)
+    deg = min(2, len(x) - 1)
+    fm = np.polyfit(x, [p["dn_min"] for p in pts], deg)
+    fd = np.polyfit(x, [p["dn_det"] for p in pts], deg)
+    fine = np.round(np.arange(x.min(), x.max() + step / 2, step), 6)
+    residual = to_dB(1 - conversion(np.polyval(fm, fine), np.polyval(fd, fine), length, wavelength))
+    lo, hi = tolerance_sides(fine, residual, limit_dB)
+    tol = float(min(-lo, hi))
+    return {"fit_dn_min": fm.tolist(), "fit_dn_det": fd.tolist(),
+            "dw": fine[::keep_every].tolist(), "residual_dB": residual[::keep_every].tolist(),
+            "tol": tol, "tol_lo": float(lo), "tol_hi": float(hi),
+            "tol_is_lower_bound": bool(tol >= min(-x.min(), x.max()) - 1e-9)}
+
+
+def tolerance_from_points(dw, unconverted, limit_dB):
+    """(lo, hi) error range read from solved points alone, without a coupled-mode model:
+    sqrt(1 - eta), which grows about linearly with |dW| away from its floor, is
+    interpolated (PCHIP) on each side of dW = 0. A side that never crosses ends at its
+    last point."""
+    dw = np.asarray(dw, dtype=float)
+    amp = np.sqrt(np.clip(np.asarray(unconverted, dtype=float), 0, None))
+    target = 10 ** (limit_dB / 20)
+    ends = []
+    for side in (-1.0, 1.0):
+        sel = side * dw >= -1e-9
+        x, y = side * dw[sel], amp[sel]
+        o = np.argsort(x)
+        x, y = x[o], y[o]
+        if y[0] > target:
+            t = 0.0
+        elif len(x) < 2 or y.max() <= target:
+            t = x[-1]
+        else:
+            g = np.linspace(x[0], x[-1], 4001)
+            v = PchipInterpolator(x, y)(g)
+            i = int(np.flatnonzero(v > target)[0])
+            t = g[i - 1] + (target - v[i - 1]) * (g[i] - g[i - 1]) / (v[i] - v[i - 1])
+        ends.append(side * float(t))
+    return ends[0], ends[1]
+
+
+def field_point(meta):
+    """Two-mode quantities of one solved coupler set, from the upper supermode's access
+    share s: dn_det = (1 - 2 s) dn_s and dn_min = 2 sqrt(s (1 - s)) dn_s, with the
+    largest two-mode residual and (newer sets) the residual left by every guided mode."""
+    ck = meta["checks"]
+    s, dn_s = ck["upper"]["share"], meta["dn_s"]
+    return {"share": s, "dn_s": dn_s, "dn_det": (1 - 2 * s) * dn_s, "dn_min": 2 * math.sqrt(s * (1 - s)) * dn_s,
+            "residual": max(ck["upper"]["residual"], ck["lower"]["residual"]),
+            "residual_all": max(ck["upper"].get("residual_all", float("nan")),
+                                ck["lower"].get("residual_all", float("nan")))}
 
 
 # ----------------------------------------------------------------------------
@@ -197,6 +294,83 @@ def decompose(s, a, b, w):
     residual = inner(d, d, w).real / inner(s, s, w).real
     share = abs(alpha) ** 2 / (abs(alpha) ** 2 + abs(beta) ** 2)
     return complex(alpha), complex(beta), float(share), float(residual)
+
+
+def decompose_many(s, basis, w):
+    """Least-squares fit of a mode with several modes, s ~ sum_k c_k basis_k, on the
+    transverse electric field. Returns (c, residual), the residual as in decompose()."""
+    gram = np.array([[inner(a, b, w) for b in basis] for a in basis])
+    rhs = np.array([inner(a, s, w) for a in basis])
+    c = np.linalg.lstsq(gram, rhs, rcond=None)[0]
+    d = {k: s[k] - sum(ck * b[k] for ck, b in zip(c, basis)) for k in ("Ex", "Ey")}
+    return c, float(inner(d, d, w).real / inner(s, s, w).real)
+
+
+def cross(f, g, w):
+    """Integral of (E_f x H_g) . z over the cross-section, without complex conjugate."""
+    return complex(np.sum((f["Ex"] * g["Hy"] - f["Ey"] * g["Hx"]) * w))
+
+
+def power(f, w):
+    """Power carried by a mode, (1/2) Re integral of (E x H*) . z (1 W for EMode's modes)."""
+    return float(0.5 * np.real(np.sum((f["Ex"] * np.conj(f["Hy"]) - f["Ey"] * np.conj(f["Hx"])) * w)))
+
+
+def overlap(f, g, w):
+    """Symmetric overlap (1/2) integral of [(E_f x H_g) + (E_g x H_f)] . z, unconjugated.
+    The amplitude of mode g in a field f is overlap(f, g) / cross(g, g): exact when f is a
+    sum of modes of g's own cross-section, and the junction transmission of an eigenmode
+    expansion (without reflections) when f comes from another cross-section."""
+    return 0.5 * (cross(f, g, w) + cross(g, f, w))
+
+
+def expansion(inp, out, modes, neffs, w):
+    """Mode expansion of a straight coupler section between two abrupt junctions (an
+    eigenmode expansion without reflections). The input mode `inp` (the access strip
+    alone) is launched into the section and expanded over the section's modes, which
+    propagate with their own effective indices; at the output the field is split between
+    `inp` and `out` (the two strips alone), as when the access strip bends away.
+
+    The input amplitudes a solve G a = r (least squares) with G_kj = overlap(mode j, mode k) and
+    r_k = overlap(inp, mode k): for orthogonal modes this is a_j = overlap(inp, j) /
+    cross(j, j), and the solve keeps it right if the modes are not quite orthogonal. At
+    the output each mode j is written as d_j inp + c_j out, from the 2 x 2 system of the
+    overlaps with inp and out (the two strip modes overlap a little, so a projection on
+    `out` alone would also count part of the access strip's field). c_j and d_j are scaled
+    so that |.|^2 is a fraction of the input power; eta_expansion() sums them. Modes
+    without field (or not propagating) are left out; 'captured' is the power of the
+    expanded input field over the power of `inp`.
+    """
+    p_in, p_out = power(inp, w), power(out, w)
+    norms = [abs(cross(f, f, w)) for f in modes]
+    big = max(norms)
+    keep = [i for i in range(len(modes)) if norms[i] >= 1e-9 * big and np.real(neffs[i]) > 0]
+    fs = [modes[i] for i in keep]
+    gram = np.array([[overlap(fj, fk, w) for fj in fs] for fk in fs])
+    a = np.linalg.lstsq(gram, np.array([overlap(inp, fk, w) for fk in fs]), rcond=None)[0]
+    pair = np.array([[overlap(inp, inp, w), overlap(out, inp, w)], [overlap(inp, out, w), overlap(out, out, w)]])
+    dc = np.linalg.solve(pair, np.array([[overlap(f, inp, w) for f in fs], [overlap(f, out, w) for f in fs]]))
+    d, c = dc[0], dc[1] * math.sqrt(p_out / p_in)
+    # power of the expanded field: (1/2) Re sum_jk a_j conj(a_k) integral of (E_j x H_k*) . z
+    xp = np.array([[np.sum((fj["Ex"] * np.conj(fk["Hy"]) - fj["Ey"] * np.conj(fk["Hx"])) * w) for fk in fs]
+                   for fj in fs])
+    captured = float(0.5 * np.real(a @ xp @ np.conj(a)) / p_in)
+
+    def pairs(v):
+        return [[float(z.real), float(z.imag)] for z in v]
+
+    return {"n": [float(np.real(neffs[i])) for i in keep], "a": pairs(a), "c": pairs(c), "d": pairs(d),
+            "captured": captured}
+
+
+def eta_expansion(exp, length, wavelength):
+    """(converted, remaining): the fractions of the input power in the output mode and
+    still in the input mode after `length` nm of the section described by expansion().
+    `length` may be an array."""
+    n = np.asarray(exp["n"], dtype=float)
+    a, c, d = (np.array([complex(*v) for v in exp[k]]) for k in ("a", "c", "d"))
+    phase = np.exp(2j * np.pi * (n - n[0]) * np.asarray(length, dtype=float)[..., None] / wavelength)
+    return np.abs((a * c * phase).sum(-1)) ** 2, np.abs((a * d * phase).sum(-1)) ** 2
 
 
 def phase_at(f, x, y, point):
@@ -361,7 +535,16 @@ class Study:
                             + [float(w) for w in self.cfg["access_widths"]]))
         print(f"\n[sweep] {len(widths)} isolated strips, {widths[0]:.0f}-{widths[-1]:.0f} nm")
         table = {m: [self.n_iso(w, wl, m) for w in widths] for m in (0, 1, 2)}
-        self.res["sweep"] = {"width": widths, "TE0": table[0], "TE1": table[1], "TE2": table[2]}
+
+        def second_te(w):                                 # the second TE mode, guided or not
+            neff, te = self.solve([(0.0, float(w))], wl, self.cfg["modes_single"])
+            n = neff[te > 0.5]
+            return float(n[1]) if len(n) > 1 else float("nan")
+
+        # TE1_any keeps the second TE mode below N_GUIDED too: against n_clad it shows
+        # where the TE1 mode of a strip reaches cutoff (the guided-mode threshold is higher).
+        self.res["sweep"] = {"width": widths, "TE0": table[0], "TE1": table[1], "TE2": table[2],
+                             "TE1_any": [second_te(w) for w in widths], "n_clad": self.s.clad_index(wl)}
         self.save()
 
     def _curves(self):
@@ -400,7 +583,7 @@ class Study:
                 ac = self.anticrossing(wa, gap, wl, wb_iso)
                 lc = wl / (2 * ac["dn_min"])
                 # First-order coupled-mode estimate: kappa fixed, detuning from the slopes only
-                dw = np.arange(0, 40.01, 0.25)
+                dw = np.arange(0, 40 + cfg["tolerance_step"] / 2, cfg["tolerance_step"])
                 eta = conversion(ac["dn_min"], (s_a - s_b) * dw, lc, wl)
                 tol_cmt = symmetric_tolerance(dw, to_dB(1 - eta), cfg["residual_limit_dB"])
                 rows.append(dict(m=m, wa=wa, n_a=n_a, wb_iso=wb_iso, s_a=s_a, s_b=s_b, Lc=lc,
@@ -420,7 +603,6 @@ class Study:
         """Re-solve each coupler with a uniform width error dW and get eta(dW)."""
         cfg, wl, gap = self.cfg, self.cfg["wavelength"], self.cfg["gap"]
         errors = sorted(cfg["width_errors"])
-        fine = np.arange(errors[0], errors[-1] + 0.01, 0.25)
         out = []
         print(f"\n[tolerance] width errors {errors} nm, limit {cfg['residual_limit_dB']} dB")
         for d in self._designs():
@@ -434,17 +616,11 @@ class Study:
                 dn_det = ac["slope"] * ((d["wb_star"] + dw) - ac["wb_star"])
                 pts.append({"dw": dw, "dn_min": ac["dn_min"], "dn_det": dn_det,
                             "eta": float(conversion(ac["dn_min"], dn_det, d["Lc"], wl))})
-            deg = min(2, len(errors) - 1)
-            dn_min_f = np.polyval(np.polyfit(errors, [p["dn_min"] for p in pts], deg), fine)
-            dn_det_f = np.polyval(np.polyfit(errors, [p["dn_det"] for p in pts], deg), fine)
-            residual = to_dB(1 - conversion(dn_min_f, dn_det_f, d["Lc"], wl))
-            tol = symmetric_tolerance(fine, residual, cfg["residual_limit_dB"])
-            out.append({"m": d["m"], "wa": d["wa"], "points": pts, "dw": fine.tolist(),
-                        "residual_dB": residual.tolist(), "tol": tol,
-                        "tol_is_lower_bound": bool(tol >= min(-errors[0], errors[-1]) - 1e-9)})
+            fit = fit_tolerance(errors, pts, d["Lc"], wl, cfg["residual_limit_dB"], cfg["tolerance_step"])
+            out.append({"m": d["m"], "wa": d["wa"], "points": pts, **fit})
             flag = ">=" if out[-1]["tol_is_lower_bound"] else "  "
-            print(f"  TE0-TE{d['m']}  W_a = {d['wa']:4.0f} nm:  tolerance {flag}+/-{tol:4.1f} nm "
-                  f"(first-order estimate +/-{d['tol_cmt']:.1f} nm)   "
+            print(f"  TE0-TE{d['m']}  W_a = {d['wa']:4.0f} nm:  tolerance {flag}+/-{fit['tol']:5.2f} nm "
+                  f"(first-order estimate +/-{d['tol_cmt']:.2f} nm)   "
                   + "  ".join(f"eta({p['dw']:+d})={p['eta']:.3f}" for p in pts))
         self.res["tolerance"] = out
         self.save()
@@ -629,10 +805,14 @@ class Study:
         """Indices of the guided TE modes, highest index first (neff is sorted)."""
         return [i for i in range(len(neff)) if neff[i] > N_GUIDED and te[i] > 0.5]
 
-    def _solve_mode_set(self, d, dw, cores, key, path, tag):
+    def _solve_mode_set(self, d, dw, cores, key, path, tag, wl=None):
         """Solve a coupler and its two strips on one grid, check the fields, and save
-        them to `path` (no file if path is None). Returns the checks (meta)."""
-        s, cfg, wl, m = self.s, self.cfg, self.cfg["wavelength"], d["m"]
+        them to `path` (no file if path is None). Returns the checks (meta): per supermode
+        the two-mode fit (share, residual, sign of the bus part) and the residual left
+        when every guided mode of the two strips is used ('residual_all'); and the mode
+        expansion of the straight section ('expansion', see expansion())."""
+        s, cfg, m = self.s, self.cfg, d["m"]
+        wl = wl or cfg["wavelength"]
         nc, tc, fc = s.mode_fields(cores, wl, cfg["modes_coupled"])
         na, ta, fa = s.mode_fields(cores[:1], wl, cfg["modes_single"], frame=cores)
         nb, tb, fb = s.mode_fields(cores[1:], wl, cfg["modes_single"], frame=cores)
@@ -653,19 +833,24 @@ class Study:
         w = np.outer(cell_sizes(x), cell_sizes(y))       # area of each grid cell (nm^2)
 
         def mode(f, i):                                   # mode i of a solve, as EMode gives it (1 W)
-            return {"Ex": f["Ex"][i], "Ey": f["Ey"][i]}
+            return {k: f[k][i] for k in ("Ex", "Ey", "Hx", "Hy")}
 
         (x_acc, _), (x_bus, w_bus) = cores
         lobe = (x_bus - w_bus / 2 + w_bus / (2 * (m + 1)), 0.0)   # centre of the bus lobe next to the gap
         acc, bus = mode(fa, ga[0]), mode(fb, gb[m])
         acc = rotated(acc, phase_at(acc, x, y, (x_acc, 0.0)))
         bus = rotated(bus, phase_at(bus, x, y, lobe))
+        # Every guided mode of the two strips (TE and TM), for the test for a third mode
+        basis = ([acc] + [mode(fa, i) for i in range(len(na)) if na[i] > N_GUIDED and i != ga[0]]
+                 + [bus] + [mode(fb, i) for i in range(len(nb)) if nb[i] > N_GUIDED and i != gb[m]])
         out, checks = {"access": acc, "bus": bus}, {}
         for name, i in (("upper", iu), ("lower", il)):
             sup = mode(fc, i)
             alpha, beta, share, residual = decompose(sup, acc, bus, w)
+            _, residual_all = decompose_many(sup, basis, w)
             out[name] = rotated(sup, np.conj(alpha) / abs(alpha))
-            checks[name] = {"share": share, "residual": residual,
+            checks[name] = {"share": share, "residual": residual, "residual_all": residual_all,
+                            "basis_modes": len(basis),
                             "bus_sign": int(np.sign(np.real(beta * np.conj(alpha))))}
         picked = {"access": (na, ta, ga[0]), "bus": (nb, tb, gb[m]), "upper": (nc, tc, iu), "lower": (nc, tc, il)}
         meta = {"key": key, "tag": tag, "resolution": s.resolution, "wavelength": wl, "h_si": s.h_si,
@@ -674,7 +859,8 @@ class Study:
                 "modes": {n: {"neff": float(nn[i]), "te": float(tt[i])} for n, (nn, tt, i) in picked.items()},
                 "checks": checks, "dn_s": float(nc[iu] - nc[il]),
                 "tail_dB": level_dB(acc, x, y, x_bus - w_bus / 2),
-                "edge_fraction": max(edge_fraction(f, x, y, w) for f in out.values())}
+                "edge_fraction": max(edge_fraction(f, x, y, w) for f in out.values()),
+                "expansion": expansion(acc, bus, [mode(fc, i) for i in range(len(nc))], nc, w)}
         if path is not None:
             c = cfg["mode_crop"]
             xlim = (min(cc - cw / 2 for cc, cw in cores) - c, max(cc + cw / 2 for cc, cw in cores) + c)
@@ -682,18 +868,26 @@ class Study:
         return meta
 
     # ------------------------------------------------- bus at the phase-matched width
-    def _matched_set(self, d, wb, dw):
-        """Checks of one coupler with its bus at width wb (nominal), under width error dw.
-        Cached in cache.json, without fields."""
-        gap, wl = self.cfg["gap"], self.cfg["wavelength"]
-        cores = [(0.0, d["wa"] + dw), (d["wa"] / 2 + gap + wb / 2, wb + dw)]
+    def _coupler_set(self, d, wb, dwa=0.0, dwb=0.0, wl=None):
+        """Checks (with the mode expansion) of coupler d rebuilt with its bus at width wb:
+        access W_a + dwa and bus wb + dwb with the centre lines fixed, so the gap is
+        g - (dwa + dwb)/2; at wavelength wl (default: the design wavelength) and the
+        solver's present silicon thickness. Cached in cache.json, without fields."""
+        gap, wl = self.cfg["gap"], wl or self.cfg["wavelength"]
+        cores = [(0.0, d["wa"] + dwa), (d["wa"] / 2 + gap + wb / 2, wb + dwb)]
         s = self.s
-        key = "set|" + "|".join(str(v) for v in (
+        key = "set2|" + "|".join(str(v) for v in (
             s.resolution, s.side_margin, s.vert_margin, s.h_si, wl, s.fixed_indices,
             ";".join(f"{c:.2f},{w:.2f}" for c, w in cores)))
         if key not in self.cache:
-            self.cache[key] = self._solve_mode_set(d, dw, cores, key, None, f"matched TE0-TE{d['m']}")
+            self.cache[key] = self._solve_mode_set(d, dwa, cores, key, None, f"TE0-TE{d['m']} set", wl)
         return self.cache[key]
+
+    def _matched(self):
+        """The 'matched' results by (coupler, W_a); runs the step if needed."""
+        if "matched" not in self.res:
+            self.step_matched()
+        return {(r["m"], r["wa"]): r for r in self.res["matched"]}
 
     def step_matched(self):
         """Tolerance of each coupler rebuilt with its bus at the phase-matched width.
@@ -701,8 +895,9 @@ class Study:
         The 'modes' step shows that W*, the anticrossing minimum, is wider than the bus
         width at which the supermodes are an even mixture. Here each coupler is rebuilt
         with its bus at that width, W_pm, and its tolerance is taken from the fields:
-          1. W_pm from the 'modes' step, checked with one solve and corrected (at most
-             twice) until the upper supermode's access share is 0.5 +/- 0.02;
+          1. W_pm from an earlier 'matched' run or the 'modes' step, checked with one solve
+             and corrected (at most twice) until the upper supermode's access share is
+             0.5 +/- 0.02;
           2. for each dW in cfg['matched_errors'] (access W_a + dW, bus W_pm + dW,
              gap g - dW, centre lines fixed) the coupler and its two strips are solved;
              the access share s gives dn_det = (1 - 2 s) dn_s and
@@ -711,60 +906,261 @@ class Study:
              fits of dn_min and dn_det over dW the converted power is the tolerance
              step's eta(dn_min, dn_det, L_pm);
           4. tolerance = largest |dW| for which 1 - eta stays below the limit.
+        The same solves give, without the two-mode formula, the converted power of the
+        mode expansion (every mode of the coupler cross-section, see expansion()) at L_pm,
+        its best value over the length at dW = 0, and the tolerance read from it.
         """
-        cfg, wl = self.cfg, self.cfg["wavelength"]
+        cfg, wl, lim = self.cfg, self.cfg["wavelength"], self.cfg["residual_limit_dB"]
         if "modes" not in self.res:
             self.step_modes()
         even = {(r["m"], r["wa"]): r["wb_even_fields"] for r in self.res["modes"] if r["dw"] == 0}
+        before = {(r["m"], r["wa"]): r["wb_pm"] for r in self.res.get("matched", [])}
         errors = sorted(float(e) for e in cfg["matched_errors"])
         if 0.0 not in errors:
             errors = sorted(errors + [0.0])
-        fine = np.arange(errors[0], errors[-1] + 0.01, 0.25)
         tol_w = {(t["m"], t["wa"]): t["tol"] for t in self.res.get("tolerance", [])}
         print(f"\n[matched] bus at the phase-matched width; width errors {errors} nm")
-        print("  coupler  W_a    W*      W_pm   share   L_c(W*)  L_pm(um)  tolerance: model at W*  fields at W_pm")
+        print("  coupler  W_a    W*      W_pm   share   L_c(W*)  L_pm(um)  tolerance: model at W*  fields  expansion"
+              "   expansion floor")
         out = []
         for d in self._designs():
-            wb = even.get((d["m"], d["wa"]), d["wb_iso"])
-            meta = self._matched_set(d, wb, 0.0)          # check W_pm with one solve ...
+            k = (d["m"], d["wa"])
+            wb = before.get(k, even.get(k, d["wb_iso"]))
+            meta = self._coupler_set(d, wb)               # check W_pm with one solve ...
             for _ in range(2):                            # ... and correct it at most twice
                 s0 = meta["checks"]["upper"]["share"]
                 if abs(s0 - 0.5) <= 0.02:
                     break
                 wb -= (1 - 2 * s0) * meta["dn_s"] / d["s_b"]
-                meta = self._matched_set(d, wb, 0.0)
+                meta = self._coupler_set(d, wb)
             s0 = meta["checks"]["upper"]["share"]
             if abs(s0 - 0.5) > 0.02:
                 print(f"  warning: TE0-TE{d['m']} W_a = {d['wa']:g} nm: access share {s0:.3f} "
                       f"after two corrections; W_pm = {wb:.1f} nm is kept")
-            pts = []
-            for dw in errors:
-                meta = self._matched_set(d, wb, dw)
-                s, dn_s = meta["checks"]["upper"]["share"], meta["dn_s"]
-                pts.append({"dw": dw, "share": s, "dn_s": dn_s, "dn_det": (1 - 2 * s) * dn_s,
-                            "dn_min": 2 * math.sqrt(s * (1 - s)) * dn_s,
-                            "residual": max(meta["checks"]["upper"]["residual"],
-                                             meta["checks"]["lower"]["residual"])})
+            metas = [self._coupler_set(d, wb, dw, dw) for dw in errors]
+            pts = [dict(field_point(mt), dw=dw) for dw, mt in zip(errors, metas)]
             p0 = next(p for p in pts if p["dw"] == 0)
+            e0 = next(mt for dw, mt in zip(errors, metas) if dw == 0)["expansion"]
             L_pm = wl / (2 * p0["dn_s"])
-            for p in pts:
+            for p, mt in zip(pts, metas):
                 p["eta"] = float(conversion(p["dn_min"], p["dn_det"], L_pm, wl))
-            deg = min(2, len(errors) - 1)
-            dn_min_f = np.polyval(np.polyfit(errors, [p["dn_min"] for p in pts], deg), fine)
-            dn_det_f = np.polyval(np.polyfit(errors, [p["dn_det"] for p in pts], deg), fine)
-            residual = to_dB(1 - conversion(dn_min_f, dn_det_f, L_pm, wl))
-            tol = symmetric_tolerance(fine, residual, cfg["residual_limit_dB"])
+                conv, rest = eta_expansion(mt["expansion"], L_pm, wl)
+                p.update(eta_expansion=float(conv), access_expansion=float(rest),
+                         captured=mt["expansion"]["captured"])
+            fit = fit_tolerance(errors, pts, L_pm, wl, lim, cfg["tolerance_step"])
+            lengths = L_pm * np.linspace(0.8, 1.2, 4001)
+            best = eta_expansion(e0, lengths, wl)[0]
+            j = int(np.argmax(best))
+            lo, hi = tolerance_from_points(errors, [1 - p["eta_expansion"] for p in pts], lim)
             out.append({"m": d["m"], "wa": d["wa"], "wb_star": d["wb_star"], "wb_iso": d["wb_iso"], "wb_pm": float(wb),
-                        "share0": p0["share"], "Lc_star": d["Lc"], "Lc_pm": float(L_pm), "points": pts,
-                        "dw": fine.tolist(), "residual_dB": residual.tolist(), "tol": tol,
-                        "tol_is_lower_bound": bool(tol >= min(-errors[0], errors[-1]) - 1e-9),
-                        "tol_model": tol_w.get((d["m"], d["wa"]), float("nan"))})
+                        "share0": p0["share"], "Lc_star": d["Lc"], "Lc_pm": float(L_pm), "points": pts, **fit,
+                        "tol_model": tol_w.get(k, float("nan")),
+                        "expansion_best_eta": float(best[j]), "expansion_best_L": float(lengths[j]),
+                        "tol_expansion": float(min(-lo, hi)), "tol_expansion_lo": lo, "tol_expansion_hi": hi})
             r = out[-1]
             print(f"  TE0-TE{d['m']}  {d['wa']:4.0f}  {d['wb_star']:7.1f}  {wb:7.1f}  {p0['share']:5.3f}"
                   f"  {d['Lc'] / 1e3:7.2f}  {L_pm / 1e3:7.2f}        +/-{r['tol_model']:4.2f}"
-                  f"          +/-{tol:4.2f}")
+                  f"    +/-{r['tol']:4.2f}   +/-{r['tol_expansion']:4.2f}"
+                  f"      {to_dB(1 - r['expansion_best_eta']):6.1f} dB")
             self.save()                                   # keep the solved sets if a later one fails
         self.res["matched"] = out
+        self.save()
+
+    # ------------------------------------------- robustness of the phase-matched couplers
+    def _field_tolerance(self, d, wb, x, sets, length=None, wl=None):
+        """Points and tolerance (fit_tolerance) of coupler d over the errors x, from the
+        solved sets (one per error). The length is L = lambda / (2 dn_s) at x = 0 unless
+        given."""
+        cfg = self.cfg
+        wl = wl or cfg["wavelength"]
+        x = [float(v) for v in x]
+        pts = [dict(field_point(mt), dw=v) for v, mt in zip(x, sets)]
+        order = np.argsort(x)
+        x, pts = [x[i] for i in order], [pts[i] for i in order]
+        p0 = next(p for p in pts if p["dw"] == 0)
+        length = length or wl / (2 * p0["dn_s"])
+        for p in pts:
+            p["eta"] = float(conversion(p["dn_min"], p["dn_det"], length, wl))
+        return {"m": d["m"], "wa": d["wa"], "wb": float(wb), "length": float(length), "share0": p0["share"],
+                "points": pts, **fit_tolerance(x, pts, length, wl, cfg["residual_limit_dB"], cfg["tolerance_step"])}
+
+    def step_iso(self):
+        """Couplers built with the bus at W_iso, the width at which the isolated indices are
+        equal (the usual design rule), instead of at W_pm. Same width errors and method as
+        the 'matched' step; the length is lambda / (2 dn_s) of this coupler at dW = 0."""
+        errors = sorted({float(e) for e in self.cfg["matched_errors"]} | {0.0})
+        mat = self._matched()
+        print(f"\n[iso] bus at W_iso (equal isolated indices); width errors {errors} nm")
+        print("  coupler  W_a   W_iso    W_pm   share   tolerance at W_iso (lo, hi)   at W_pm")
+        out = []
+        for d in self._designs():
+            sets = [self._coupler_set(d, d["wb_iso"], dw, dw) for dw in errors]
+            r = self._field_tolerance(d, d["wb_iso"], errors, sets)
+            r["wb_pm"] = mat[(d["m"], d["wa"])]["wb_pm"] if (d["m"], d["wa"]) in mat else float("nan")
+            out.append(r)
+            tp = mat.get((d["m"], d["wa"]), {}).get("tol", float("nan"))
+            print(f"  TE0-TE{d['m']}  {d['wa']:4.0f}  {d['wb_iso']:7.1f}  {r['wb_pm']:7.1f}  {r['share0']:5.3f}"
+                  f"   +/-{r['tol']:4.2f} ({r['tol_lo']:+5.2f}, {r['tol_hi']:+5.2f})        +/-{tp:4.2f}")
+            self.save()
+        self.res["iso"] = out
+        self.save()
+
+    def step_split(self):
+        """Width error of one waveguide only, for the couplers at W_pm (fields): the access
+        alone (W_a + e, bus unchanged) and the bus alone (W_pm + e, access unchanged), each
+        with its centre line fixed (gap g - e/2), at the length L_pm. Shows how much of the
+        tolerance comes from the two waveguides moving together."""
+        cfg, wl = self.cfg, self.cfg["wavelength"]
+        errors = sorted({float(e) for e in cfg["split_errors"]} | {0.0})
+        mat = self._matched()
+        print(f"\n[split] one waveguide wrong; errors {errors} nm")
+        print("  coupler  W_a    tolerance: both   access only   bus only")
+        out = []
+        for d in self._designs():
+            r = mat.get((d["m"], d["wa"]))
+            if r is None:
+                continue
+            row = {"m": d["m"], "wa": d["wa"], "wb_pm": r["wb_pm"], "tol_both": r["tol"]}
+            for kind in ("access", "bus"):
+                sets = [self._coupler_set(d, r["wb_pm"], e if kind == "access" else 0.0,
+                                          e if kind == "bus" else 0.0) for e in errors]
+                row[kind] = self._field_tolerance(d, r["wb_pm"], errors, sets, r["Lc_pm"], wl)
+            out.append(row)
+            print(f"  TE0-TE{d['m']}  {d['wa']:4.0f}     +/-{r['tol']:5.2f}       +/-{row['access']['tol']:5.2f}"
+                  f"      +/-{row['bus']['tol']:5.2f}")
+            self.save()
+        self.res["split"] = out
+        self.save()
+
+    def step_thickness(self):
+        """Silicon thickness error dt (both waveguides, widths nominal) for the couplers at
+        W_pm (fields), at the length L_pm: the tolerance in dt."""
+        cfg, wl = self.cfg, self.cfg["wavelength"]
+        errors = sorted({float(e) for e in cfg["thickness_errors"]} | {0.0})
+        mat = self._matched()
+        keep = self.s.h_si
+        print(f"\n[thickness] silicon {keep} nm + dt, dt = {errors} nm")
+        out = []
+        try:
+            for d in self._designs():
+                r = mat.get((d["m"], d["wa"]))
+                if r is None:
+                    continue
+                sets = []
+                for dt in errors:
+                    self.s.h_si = keep + dt
+                    sets.append(self._coupler_set(d, r["wb_pm"]))
+                self.s.h_si = keep
+                row = self._field_tolerance(d, r["wb_pm"], errors, sets, r["Lc_pm"], wl)
+                out.append(row)
+                print(f"  TE0-TE{d['m']}  W_a = {d['wa']:4.0f} nm: thickness tolerance +/-{row['tol']:5.2f} nm "
+                      f"({row['tol_lo']:+.2f}, {row['tol_hi']:+.2f})")
+                self.save()
+        finally:
+            self.s.h_si = keep
+        self.res["thickness"] = out
+        self.save()
+
+    def step_band(self):
+        """Width tolerance over the whole C-band, for the couplers at W_pm (fields).
+
+        The 'matched' points (1550 nm) and solves at the other cfg['band_wavelengths']
+        for the errors cfg['band_errors'] give dn_min and dn_det as quadratics in the
+        wavelength and dW together (with the cross term). At the fixed length L_pm, the
+        worst unconverted power over the C-band (1 nm steps) is found for every dW; the
+        tolerance is the largest |dW| for which that worst value stays below the limit.
+        """
+        cfg, wl0, lim = self.cfg, self.cfg["wavelength"], self.cfg["residual_limit_dB"]
+        mat = self._matched()
+        lam = np.arange(cfg["c_band"][0], cfg["c_band"][1] + 0.5, 1.0)
+        print(f"\n[band] wavelengths {cfg['band_wavelengths']} nm, width errors {cfg['band_errors']} nm; "
+              f"C-band {cfg['c_band']}")
+        print("  coupler  W_a   worst in C-band at dW = 0   width tolerance: 1550 nm   whole C-band")
+        out = []
+        for d in self._designs():
+            r = mat.get((d["m"], d["wa"]))
+            if r is None:
+                continue
+            pts = [dict(p, wl=float(wl0)) for p in r["points"]]
+            for wl in cfg["band_wavelengths"]:
+                if wl == wl0:
+                    continue
+                for dw in cfg["band_errors"]:
+                    meta = self._coupler_set(d, r["wb_pm"], float(dw), float(dw), wl)
+                    pts.append(dict(field_point(meta), dw=float(dw), wl=float(wl)))
+            u = np.array([(p["wl"] - wl0) / 10 for p in pts])
+            v = np.array([p["dw"] for p in pts])
+            basis = np.column_stack([np.ones_like(u), u, v, u * u, v * v, u * v])
+            cm = np.linalg.lstsq(basis, [p["dn_min"] for p in pts], rcond=None)[0]
+            cd = np.linalg.lstsq(basis, [p["dn_det"] for p in pts], rcond=None)[0]
+            rms = float(np.sqrt(np.mean((basis @ cd - [p["dn_det"] for p in pts]) ** 2)))
+            fine = np.round(np.arange(-max(np.abs(v)), max(np.abs(v)) + 1e-9, cfg["tolerance_step"]), 6)
+            U, V = np.meshgrid((lam - wl0) / 10, fine)
+            B = [np.ones_like(U), U, V, U * U, V * V, U * V]
+            dn_min = sum(c * b for c, b in zip(cm, B))
+            dn_det = sum(c * b for c, b in zip(cd, B))
+            unconverted = to_dB(1 - conversion(dn_min, dn_det, r["Lc_pm"], lam[None, :]))
+            worst = unconverted.max(axis=1)
+            lo, hi = tolerance_sides(fine, worst, lim)
+            i0 = int(np.argmin(np.abs(fine)))
+            out.append({"m": d["m"], "wa": d["wa"], "wb_pm": r["wb_pm"], "Lc_pm": r["Lc_pm"], "points": pts,
+                        "fit_dn_min": cm.tolist(), "fit_dn_det": cd.tolist(), "fit_rms_dn_det": rms,
+                        "wl": lam.tolist(), "unconverted_dW0_dB": unconverted[i0].tolist(),
+                        "worst_c_band_dW0_dB": float(worst[i0]), "dw": fine[::10].tolist(),
+                        "worst_dB": worst[::10].tolist(), "tol": float(min(-lo, hi)), "tol_lo": float(lo),
+                        "tol_hi": float(hi), "tol_1550": r["tol"]})
+            print(f"  TE0-TE{d['m']}  {d['wa']:4.0f}   {worst[i0]:8.1f} dB                     "
+                  f"+/-{r['tol']:5.2f}        +/-{out[-1]['tol']:5.2f}")
+            self.save()
+        self.res["band"] = out
+        self.save()
+
+    def step_converge(self):
+        """Grid convergence of the quantities the conclusions rest on, for the couplers in
+        cfg['converge_designs'] on the grids cfg['converge_resolutions']: n_a, the slopes
+        S_a (central difference over +/-10 nm) and S_m, W_iso (bus TEm solved 10 nm either
+        side of the study's W_iso, quadratic root), the anticrossing W*, dn_min and L_c,
+        the first-order tolerance, and W_pm from the fields: W* moved by the detuning the
+        fields show at W*, then checked with one more solve (its share is kept)."""
+        cfg, wl, gap, lim = self.cfg, self.cfg["wavelength"], self.cfg["gap"], self.cfg["residual_limit_dB"]
+        des = {(d["m"], d["wa"]): d for d in self._designs()}
+        keep, out = self.s.resolution, []
+        print(f"\n[converge] grids {cfg['converge_resolutions']} nm")
+        print("  coupler  W_a  grid   W_iso     W*      W_pm   L_c(um)  S_a-S_m(1e-3/nm)  first-order tol"
+              "  share at W_pm")
+        try:
+            for m, wa in cfg["converge_designs"]:
+                d = des.get((m, wa))
+                if d is None:
+                    print(f"  TE0-TE{m} W_a = {wa} nm is not among the designs: skipped")
+                    continue
+                for res in cfg["converge_resolutions"]:
+                    self.s.resolution = res
+                    n_a = self.n_iso(wa, wl)
+                    s_a = (self.n_iso(wa + 10, wl) - self.n_iso(wa - 10, wl)) / 20
+                    wb3 = d["wb_iso"] + np.array([-10.0, 0.0, 10.0])
+                    q = np.polyfit(wb3 - d["wb_iso"], [self.n_iso(w, wl, m) - n_a for w in wb3], 2)
+                    roots = [z.real for z in np.roots(q) if abs(z.imag) < 1e-12]
+                    r0 = min(roots, key=abs)
+                    wb_iso, s_m = d["wb_iso"] + r0, float(np.polyval(np.polyder(q), r0))
+                    ac = self.anticrossing(wa, gap, wl, wb_iso)
+                    lc = wl / (2 * ac["dn_min"])
+                    dw = np.arange(0, 40 + cfg["tolerance_step"] / 2, cfg["tolerance_step"])
+                    tol1 = symmetric_tolerance(dw, to_dB(1 - conversion(ac["dn_min"], (s_a - s_m) * dw, lc, wl)), lim)
+                    dd = dict(d, wb_iso=wb_iso, wb_star=ac["wb_star"], s_b=s_m, Lc=lc)
+                    p1 = field_point(self._coupler_set(dd, ac["wb_star"]))
+                    wb_pm = ac["wb_star"] - p1["dn_det"] / s_m
+                    p2 = field_point(self._coupler_set(dd, wb_pm))
+                    out.append({"m": m, "wa": wa, "resolution": res, "n_a": n_a, "s_a": s_a, "s_b": s_m,
+                                "wb_iso": float(wb_iso), "wb_star": ac["wb_star"], "dn_min": ac["dn_min"], "Lc": lc,
+                                "tol_first_order": tol1, "wb_pm": float(wb_pm), "share_at_wb_pm": p2["share"]})
+                    print(f"  TE0-TE{m}  {wa:4.0f}  {res:4g}  {wb_iso:7.1f}  {ac['wb_star']:7.1f}  {wb_pm:7.1f}"
+                          f"  {lc / 1e3:7.2f}      {1e3 * (s_a - s_m):6.3f}            +/-{tol1:5.2f}        "
+                          f"{p2['share']:5.3f}")
+                    self.save()
+        finally:
+            self.s.resolution = keep
+        self.res["converge"] = out
         self.save()
 
     def _model_at(self, t, dw):
@@ -821,7 +1217,7 @@ class Study:
         res = max(max(r["residual_upper"], r["residual_lower"]) for r in rows)
         sign = all(r["bus_sign_upper"] > 0 and r["bus_sign_lower"] < 0 for r in rows)
         print("\n  Is the coupling the intended two-mode coupling?")
-        print(f"    The two strip modes explain each supermode to within {100 * res:.2f} % of its field "
+        print(f"    The two strip modes leave at most {100 * res:.2f} % of a supermode's |E|^2 unexplained "
               "(largest residual).")
         if fin:
             dn = max(abs(r["dn_s"] - r["dn_s_model"]) / r["dn_s_model"] for r in fin)
@@ -912,7 +1308,8 @@ class Study:
         print(f"\nSummary table: {path}")
 
 
-STEPS = ["sweep", "design", "tolerance", "wavelength", "bend", "validate", "modes", "matched", "plots"]
+STEPS = ["sweep", "design", "tolerance", "wavelength", "bend", "validate", "modes", "matched",
+         "iso", "split", "band", "thickness", "converge", "plots"]
 
 
 def main():
