@@ -90,6 +90,37 @@ assert [p["dw"] for p in m0["points"]] == [-10, 0, 10]
 print(f"matched: W* {m0['wb_star']:.1f} -> W_pm {m0['wb_pm']:.1f} nm, share {m0['share0']:.3f}, "
       f"tolerance +/-{m0['tol']:.2f} nm (model at W* +/-{m0['tol_model']:.2f})")
 
+# 5c. Tolerances are read between grid points: a linear residual crosses the limit exactly.
+dw = np.arange(-10, 10.001, 0.5)
+lo, hi = adc_study.tolerance_sides(dw, np.where(dw < 0, -20 - 2 * dw, -20 + 1.5 * dw), -15.0)
+assert abs(lo + 2.5) < 1e-9 and abs(hi - 10 / 3) < 1e-9, (lo, hi)
+assert abs(adc_study.symmetric_tolerance(dw, -20 + np.abs(dw), -15.0) - 5) < 1e-9
+assert abs(adc_study.symmetric_tolerance(dw[dw >= 0], -20 + dw[dw >= 0], -15.0) - 5) < 1e-9   # one-sided
+lo, hi = adc_study.tolerance_from_points([-10, 0, 10], [0.2, 0.0, 0.05], -15.0)
+assert -10 < lo < 0 < hi < 10 and abs(lo) < hi, (lo, hi)
+
+# 5d. The mode expansion: the expanded input carries the input power; at dW = 0 it converts as
+#     the two-mode formula does (the test double is a coupled-mode model, so they should agree).
+for p in m0["points"]:
+    assert abs(p["captured"] - 1) < 1e-3, p["captured"]
+    assert abs(p["eta_expansion"] - p["eta"]) < 0.02, (p["dw"], p["eta_expansion"], p["eta"])
+    assert p["residual_all"] <= p["residual"] + 1e-12
+assert m0["expansion_best_eta"] > 0.99 and 0 < m0["tol_expansion"] <= 10
+
+# 5e. The robustness steps run on the same coupler.
+cfg.update(split_errors=[-10, 10], thickness_errors=[-10, 10], band_wavelengths=[1530, 1550, 1565],
+           band_errors=[-10, 0, 10], converge_designs=[[1, 400]], converge_resolutions=[40])
+for step in ("iso", "split", "band", "thickness", "converge"):
+    getattr(st, f"step_{step}")()
+iso, sp, band, th, cv = (st.res[k][0] for k in ("iso", "split", "band", "thickness", "converge"))
+assert abs(iso["wb"] - st.res["design"][0]["wb_iso"]) < 1e-9 and iso["tol"] > 0
+assert set(sp) >= {"access", "bus"} and sp["access"]["tol"] > 0 and sp["bus"]["tol"] > 0
+assert band["tol"] <= band["tol_1550"] + 1e-9 and len(band["unconverted_dW0_dB"]) == len(band["wl"])
+assert th["tol_is_lower_bound"], "the test double has no thickness dependence: the tolerance is the range end"
+assert abs(cv["wb_star"] - st.res["design"][0]["wb_star"]) < 1e-6, "converge at the study grid must repeat the design"
+print(f"robustness: W_iso +/-{iso['tol']:.2f}, access only +/-{sp['access']['tol']:.2f}, "
+      f"bus only +/-{sp['bus']['tol']:.2f}, C-band +/-{band['tol']:.2f} nm (1550 nm +/-{band['tol_1550']:.2f})")
+
 # 6. The figures render from the saved results.
 plots.make_all(st.res, cfg, out)
 for name in ("fig8_modes_TE0-TE1", "fig10_supermodes_width_error", "fig11_mode_checks", "fig12_tolerance_fields",

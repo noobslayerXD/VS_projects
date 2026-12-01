@@ -69,7 +69,10 @@ pair = [(0.0, 400.0), (400 / 2 + 200 + 840 / 2, 840.0)]
 s = EModeSolver(resolution=20)
 n1, t1, f1 = s.mode_fields(pair[:1], 1550, 4)
 assert np.allclose(n1, s.modes(pair[:1], 1550, 4)[0]), "mode_fields and modes disagree"
-assert set(f1) == {"x", "y", "Ex", "Ey"} and f1["Ex"].shape == (4, f1["x"].size, f1["y"].size)
+assert set(f1) == {"x", "y", "Ex", "Ey", "Hx", "Hy"} and f1["Ex"].shape == (4, f1["x"].size, f1["y"].size)
+assert f1["Hy"].shape == f1["Ex"].shape
+assert abs(s.clad_index(1550) - emc.n_sio2(1550)) < 1e-12, "cladding index not the database oxide"
+assert s.em.s["subpixel_avg"] is True, "sub-pixel averaging not set"
 xc, yc = centre(f1)
 assert abs(xc) < 2 and abs(yc) < 2, ("TE0 not centred on the strip", xc, yc)
 nc, tc, fc = s.mode_fields(pair, 1550, 6)
