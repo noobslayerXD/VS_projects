@@ -20,8 +20,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.lines import Line2D
 
+import plots
 from adc_study import conversion, load_modes, symmetric_tolerance
-from plots import COUPLER
+from plots import COUPLER, _field_panel
 
 plt.switch_backend("Agg")                         # draw to files only: no windows, works without a display
 
@@ -112,6 +113,109 @@ def fig_tradeoff(res):
         ax.tick_params(axis="x", labelsize=6, rotation=90)
     fig.tight_layout(w_pad=0.6)
     save(fig, "report_tradeoff.pdf")
+
+
+def fig_modes(res):
+    """Mode gallery at W*: the access mode, the bus mode and the two supermodes of the
+    TE0->TE1 coupler at the widest and at 320 nm access, and of the TE0->TE2 coupler at
+    320 nm (the narrowest access if 320 nm was not solved)."""
+    widths = sorted({d["wa"] for d in res["design"]})
+    mid = 320 if 320 in widths else widths[0]
+    rows = [(1, widths[-1]), (1, mid), (2, mid)]
+    sets = [load_modes(os.path.join(EMODE, "modes", f"TE0-TE{m}_wa{wa:g}_dw+0.npz")) for m, wa in rows]
+    info = {(r["m"], r["wa"]): r for r in res["modes"] if r["dw"] == 0}
+    views = [xlim for xlim, _ in plots._views([[s] for s in sets], margin=380)]
+    xlim, ylim = views[0], (-110 - 300, 110 + 300)
+    pw = (TEXTWIDTH - 1.25) / 4
+    ph = pw * (ylim[1] - ylim[0]) / (xlim[1] - xlim[0])
+    fig, axes, cax = plots._field_grid(len(rows), 4, pw, ph, left=0.82, right=0.55, top=0.2, bottom=0.05,
+                                       gapw=0.04, gaph=0.06)
+    cols = [("access", "Access strip alone"), ("bus", "Bus strip alone"),
+            ("upper", "Upper supermode"), ("lower", "Lower supermode")]
+    for i, ((m, wa), data) in enumerate(zip(rows, sets)):
+        r, xlim = info[(m, wa)], views[i]
+        for j, (name, title) in enumerate(cols):
+            ax = axes[i, j]
+            _field_panel(ax, data, name, xlim, ylim)
+            for p in ax.patches:
+                p.set_linewidth(0.5)
+            label = f"{data['modes'][name]['neff']:.3f}"
+            if name in ("upper", "lower"):
+                label += f", {100 * r['share_' + name]:.0f} %"
+            ax.text(0.02, 0.94, label, transform=ax.transAxes, va="top", ha="left", fontsize=6.2, color="white")
+            if i == 0:
+                ax.set_title(title, fontsize=7.2, fontweight="bold", loc="left")
+        wb = data["meta"]["cores"][1][1]
+        axes[i, 0].text(-0.04, 0.5, f"{COUPLER[m]}\n$W_a$ {wa:g} nm\nbus {wb:.0f} nm", transform=axes[i, 0].transAxes,
+                        ha="right", va="center", fontsize=6.4, linespacing=1.15)
+    plots._scale_bar(axes[-1, 0], xlim, ylim, length=500)
+    for t in axes[-1, 0].texts[-1:]:
+        t.set_fontsize(5.8)
+    cb = fig.colorbar(axes[0, 0].images[0], cax=cax, ticks=[0, 0.5, 1])
+    cb.set_label("$|E_x|$, scaled to peak", fontsize=6.4)
+    cb.ax.spines["outline"].set_visible(False)    # = cb.outline, which matplotlib 3.10 types as Spines
+    cb.ax.tick_params(length=0, labelsize=6.2)
+    cb.ax.grid(False)
+    save(fig, "report_modes.pdf")
+
+
+def fig_fieldchecks(res):
+    """(a) the access mode's evanescent tail, (b) W* and W_iso against the phase-matched
+    width W_pm of the 'matched' step, (c) the unconverted power of a coupler built at W*."""
+    nominal = [r for r in res["modes"] if r["dw"] == 0]
+    des, mat = by_key(res["design"]), by_key(res.get("matched", []))
+    gap = 200
+    fig, axes = plt.subplots(1, 3, figsize=(TEXTWIDTH, 1.76))
+    ax = axes[0]
+    for k, wa in enumerate(sorted({r["wa"] for r in nominal})):
+        data = load_modes(os.path.join(EMODE, "modes", f"TE0-TE1_wa{wa:g}_dw+0.npz"))
+        x, y = data["x"], data["y"]
+        j = int(np.argmin(np.abs(y)))
+        ex2 = np.abs(data["modes"]["access"]["Ex"][:, j]) ** 2
+        u = x - wa / 2                                  # the access strip is centred at x = 0
+        keep = (u >= 0) & (u <= gap + 350)
+        ax.plot(u[keep], 10 * np.log10(ex2[keep] / ex2.max() + 1e-12), color=f"C{k}", label=f"{wa:g} nm")
+    ax.axvspan(gap, gap + 350, alpha=0.1, lw=0, zorder=0)
+    ax.text(gap + 10, -34, "bus", ha="left", va="bottom", fontsize=6.4)
+    ax.set_xlim(0, gap + 350)
+    ax.set_ylim(-35, 1)
+    ax.set_xlabel("Distance from access wall (nm)")
+    ax.set_ylabel("Access $|E_x|^2$ (dB)")
+    panel_label(ax, "(a) Evanescent tail")
+    ax.legend(title="$W_a$", loc="upper right", ncol=2, fontsize=5.6, title_fontsize=6.0, handlelength=1.0,
+              labelspacing=0.15, columnspacing=0.6, handletextpad=0.4, borderaxespad=0.2)
+    ax = axes[1]
+    for m in (1, 2):
+        col = f"C{m - 1}"
+        wa = sorted(w for mm, w in mat if mm == m)
+        wpm = [mat[(m, w)]["wb_pm"] for w in wa]
+        ax.plot(wa, [des[(m, w)]["wb_star"] - p for w, p in zip(wa, wpm)], "o-", color=col)
+        ax.plot(wa, [des[(m, w)]["wb_iso"] - p for w, p in zip(wa, wpm)], "s", ls=(0, (3, 2)), color=col,
+                mfc="none")
+    ax.axhline(0, color="k", lw=0.6)
+    access_ticks(ax, res)
+    ax.set_xlabel("Access width $W_a$ (nm)")
+    ax.set_ylabel("Bus width $-$ $W_\\mathrm{pm}$ (nm)")
+    panel_label(ax, "(b) Offset from $W_\\mathrm{pm}$")
+    handles = [Line2D([], [], color="0.25", marker="o", label="$W^*$ (min. splitting)"),
+               Line2D([], [], color="0.25", marker="s", mfc="none", ls=(0, (3, 2)), label="$W_\\mathrm{iso}$ ($n_a = n_m$)")]
+    ax.legend(handles=handles, loc="upper right", fontsize=5.8, handlelength=2.0, labelspacing=0.2)
+    ax = axes[2]
+    for m in (1, 2):
+        sel = sorted((r for r in nominal if r["m"] == m), key=lambda r: r["wa"])
+        ax.plot([r["wa"] for r in sel], [r["unconverted_fields_dB"] for r in sel], "o-", color=f"C{m - 1}",
+                label=COUPLER[m])
+    ax.axhline(-15, color="k", lw=0.8, ls=(0, (4, 3)))
+    ax.set_ylim(top=-6)
+    access_ticks(ax, res)
+    ax.set_xlabel("Access width $W_a$ (nm)")
+    ax.set_ylabel("Unconverted power (dB)")
+    panel_label(ax, "(c) Built at $W^*$, $\\Delta W = 0$")
+    ax.legend(loc="upper right", fontsize=6)
+    for ax in axes[1:]:
+        ax.tick_params(axis="x", labelsize=6.5)
+    fig.tight_layout(w_pad=1.0)
+    save(fig, "report_fieldchecks.pdf")
 
 
 # ----------------------------------------------------------------------- tables
@@ -349,6 +453,8 @@ def summary(res):
 def main():
     res = load(EMODE)
     fig_tradeoff(res)
+    fig_modes(res)
+    fig_fieldchecks(res)
     table_designs(res)
     table_robust(res)
     summary(res)

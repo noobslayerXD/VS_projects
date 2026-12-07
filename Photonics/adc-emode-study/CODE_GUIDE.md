@@ -8,7 +8,7 @@ every design decision behind them. It describes the code as it is in this folder
 | `adc_study.py` | The study itself: parameters, physics formulas, the checks on mode fields and the saved field files, and one method per step. |
 | `solver_emode.py` | The only file that talks to EMode. Builds each cross-section and runs the mode solver. |
 | `plots.py` | The 13 study figures in `results_emode/`. |
-| `report_figures.py` | The report's results figure (Fig. 2), the rows of Tables 1 and 2, and the numbers quoted in the report text. |
+| `report_figures.py` | The report's results figures (Figs. 2 to 4), the rows of Tables 1 and 2, and the numbers quoted in the report text. |
 
 EMode2D is the only solver, so the command line has no solver option.
 Lengths are in nm everywhere unless a name says otherwise (`_um`, `_per_um`, `_dB`).
@@ -863,8 +863,9 @@ Draws every figure whose input exists in `res`: figures 1–7 from the index-bas
 
 ## 6. `report_figures.py`
 
-Writes the report's Fig. 2 and Tables 1 and 2 from `results_emode/`, and reads the saved
-fields with `load_modes` from `adc_study.py` for one number of the summary (the bus tail).
+Writes the report's Figs. 2 to 4 and Tables 1 and 2 from `results_emode/`, and reads the
+saved fields with `load_modes` from `adc_study.py` for the mode maps, the access tail and
+one number of the summary (the bus tail).
 Paths are relative to the script, so it works from any folder. `TEXTWIDTH = 6.5` inches is
 the drawing width; LaTeX scales the figure to the report's 17 cm text width. The `rcParams`
 block sets DejaVu Sans (it ships with matplotlib, so the figures look the same everywhere),
@@ -873,10 +874,9 @@ text stays text). Like `plots.py`, it switches pyplot to the `Agg` backend after
 imports. Fig. 1 (`figures/adc_schematic.svg`, drawn by hand) is not made here; its PDF is
 printed from the SVG with a browser (Chromium), which keeps the text as text.
 
-The earlier report figures of the index-model tolerance curves, the mode maps and the
-field checks are no longer in the report (their numbers are in the text and the tables),
-so this script no longer draws them; `plots.py` still draws the full set of study figures
-in `results_emode/`.
+The index-model tolerance curves are not in the report (their numbers are in the text
+and Table 1), so this script does not draw them; `plots.py` still draws the full set of
+study figures in `results_emode/`.
 
 #### `load(folder)`
 Reads `results.json`, in a `with` block.
@@ -894,7 +894,25 @@ has run).
 #### `by_key(rows)`
 `{(coupler, W_a): row}` of a list of results.
 
-#### `fig_tradeoff(res)` → Fig. 2, `report_tradeoff.pdf`
+#### `fig_modes(res)` → Fig. 2, `report_modes.pdf`
+\|Ex\| of the access mode alone, the bus mode alone and the two supermodes (columns) of
+three couplers with the bus at W* and ΔW = 0 (rows): TE0→TE1 at the widest access and at
+320 nm, and TE0→TE2 at 320 nm (the narrowest access if 320 nm was not solved), the widths
+the report text discusses. It uses `plots._views`, `plots._field_grid`, `_field_panel`
+and `plots._scale_bar`, so every row has the same scale and the colours are EMode's
+`plasma`. Each panel prints the effective index and, for a supermode, its access share
+from the `modes` step; the row label gives the coupler, W_a and the bus width.
+
+#### `fig_fieldchecks(res)` → Fig. 4, `report_fieldchecks.pdf`
+(a) \|Ex\|² of the access mode alone on the mid-plane, from its gap-side wall to 350 nm
+past the bus wall, relative to its peak on that line, for every access width (the
+TE0→TE1 mode files; the access strip is centred at x = 0); the bus region is shaded.
+(b) W* − W_pm (solid) and W_iso − W_pm (dashed, hollow squares) against W_a, with W_pm
+from the `matched` step and W*, W_iso from `design`, the comparison the report makes.
+(c) The lowest unconverted power of a coupler built at W*, 1 − 4s(1 − s), from the `modes`
+step, with the −15 dB limit dashed. Colours name the couplers as in Fig. 3.
+
+#### `fig_tradeoff(res)` → Fig. 3, `report_tradeoff.pdf`
 Four panels against access width, one row: (a) κ, (b) S_a − S_m, (c) Δn_min/(S_a − S_m),
 and (d) the tolerance of the couplers at W_pm from the fields at 1550 nm (solid; the index
 model where no `matched` result exists), over the whole C-band (hollow triangles, dashed;
@@ -951,7 +969,7 @@ and with every strip mode, W_pm − W_iso, W* − W_pm) and the `iso`, `split`,
 `thickness` and `band` steps.
 
 #### `main()`
-Draws Fig. 2, writes the two tables and prints the summary.
+Draws Figs. 2 to 4, writes the two tables and prints the summary.
 
 Fixed choices that belong to this report and not to `CFG`: the −15 dB limit and the
 1550 nm design wavelength in `summary`. They match the study as run; change them here if
@@ -1096,6 +1114,14 @@ The tests in `../tests/` (a test double of `emodeconnection` and two test script
 part of the four scripts. They run the whole study through the EMode code path on a
 made-up coupled-mode model, so they check the Python, not EMode's numbers. The test double
 scales its modes to 1 W, as EMode does.
+
+### 7 Dec: the mode maps back in the report
+
+The report may run to seven pages, so the mode maps and the field checks are back as
+Figs. 2 and 4 (`fig_modes`, `fig_fieldchecks`); the trade-off figure is now Fig. 3. The
+field checks compare W* and W_iso with the W_pm of the `matched` step (before, with the
+`modes` estimate of W_pm), and the gallery shows the 320 nm couplers the text quotes.
+No result changed.
 
 ---
 

@@ -40,7 +40,6 @@
 \title{Access-Waveguide Width and the Fabrication Tolerance\\
        of Silicon Asymmetric Directional Couplers}
 \author{Jacob Holm, student number 202209855\\
-\author{Jacob Holm& 202209855\\  
         \small Design study report, Photonic Integrated Circuits, Aarhus University}
 \date{November 2026}
 
@@ -153,8 +152,8 @@ power $1-\eta$ reaches \qty{-15}{\dB} (\qty{3}{\percent} of the power, an excess
 \end{equation}
 Narrowing the access waveguide raises
 $\dn_\mathrm{min}$, but also $S_a$ and, because the bus is then phase-matched at a lower
-index, $S_m$. Stronger coupling helps only if it grows faster than the sensitivity
-mismatch.
+index, $S_m$, so the tolerance improves only if the coupling grows faster than
+$|S_a - S_m|$.
 
 \paragraph{Related work.}
 Dai et al.~\citep{dai2013mode} chose each bus width for phase matching, $n_m = n_a$, at
@@ -212,7 +211,8 @@ Each coupler and its two waveguides alone are solved on one grid, and each super
 fitted by least squares with the two single-waveguide modes. The fit gives the access
 share $s$, hence $\dn_\mathrm{det} = (1-2s)\dn_s$ and
 $\dn_\mathrm{min} = 2\sqrt{s(1-s)}\,\dn_s$, and a residual, the fraction of the
-supermode's $|E|^2$ left unexplained. The bus width with $s = \tfrac12$ is the
+supermode's $|E|^2$ left unexplained. Figure~\ref{fig:modes} shows these modes for three
+couplers with the bus at $W^*$. The bus width with $s = \tfrac12$ is the
 phase-matched width $\pmw$; the designs have the bus at $\pmw$ and the length
 $L_\mathrm{pm} = \lambda/(2\dn_s)$. They are solved at $\Delta W = 0$, $\pm5$ and
 $\pm\qty{10}{\nm}$, with the access or the bus alone $\pm\qty{10}{\nm}$ wider, with
@@ -222,6 +222,17 @@ both waveguides (a third mode would lower the residual), and a mode expansion th
 launches the isolated access mode into the coupler section, propagates it on all ten
 modes of the section ($E$ and $H$) over $L_\mathrm{pm}$, and splits the output between the
 isolated access and bus modes, as an eigenmode expansion with abrupt junctions would.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/report_modes.pdf}
+  \caption{$|E_x|$ of the access and bus modes, each solved alone, and of the two
+    supermodes of the coupled cross-section, with the bus at the splitting minimum $W^*$
+    and no width error. Each map is scaled to its own peak; dark lines are zeros of $E_x$.
+    Numbers: effective index and, for a supermode, the share of its power in the access
+    mode, which is \qty{50}{\percent} at phase matching.}
+  \label{fig:modes}
+\end{figure}
 
 % =====================================================================================
 \section{Results and discussion}
@@ -251,8 +262,8 @@ coupler behaves the same way (6.4-fold and 2.4-fold at \qty{320}{\nm}, a 4.9-fol
 mismatch is larger and, with a 14 to \qty{19}{\percent} weaker coupling, its ratio is
 smaller at every width. Both modes reach further into the gap: from 480 to
 \qty{320}{\nm} the intensity of each, solved alone, at the other's wall rises by
-\qty{8.6}{\dB} (access) and \qty{8.3}{\dB} (bus), 2.7 and 2.6 times in amplitude,
-consistent with the 6.4-fold rise of $\kappa$.
+\qty{8.6}{\dB} (access, Fig.~\ref{fig:fields}a) and \qty{8.3}{\dB} (bus), 2.7 and 2.6
+times in amplitude, consistent with the 6.4-fold rise of $\kappa$.
 
 
 \paragraph{Width tolerance.}
@@ -296,14 +307,26 @@ gain from 480 to \qty{320}{\nm} stays 2.5- to 2.8-fold.
 \end{table}
 
 
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/report_fieldchecks.pdf}
+  \caption{(a) $|E_x|^2$ of the access mode alone along the middle of the silicon layer,
+    from its gap-side wall outwards, relative to its peak on that line; shaded: where the
+    bus would be. (b) The bus width of minimum supermode splitting, $W^*$, and of equal
+    isolated indices, $\isow$, relative to the phase-matched width $\pmw$. (c) Lowest
+    unconverted power, $1-4s(1-s)$, of a coupler built at $W^*$ without width error;
+    dashed: the \qty{-15}{\dB} limit.}
+  \label{fig:fields}
+\end{figure}
+
 \paragraph{Where to put the bus.}
 Steps (ii) and (iii) take $W^*$ as the phase-matched width, but there the upper
 supermode of the \qty{320}{\nm} \TE{0}$\to$\TE{1} coupler carries only \qty{37}{\percent}
-of its power in the access mode, so a coupler built at $W^*$ converts at most
-$4s(1-s) = \qty{93}{\percent}$ and leaves \qty{-11.6}{\dB} unconverted before any error
-(\qty{-8.6}{\dB} at \qty{280}{\nm}; Table~\ref{tab:designs}). $W^*$ lies 1.4 to
-\qty{12}{\nm} above $\pmw$ for $W_a \geq \qty{320}{\nm}$ and 21 to \qty{26}{\nm} at
-\qty{280}{\nm}, because the coupling weakens as the bus widens: with the detuning measured
+of its power in the access mode (Fig.~\ref{fig:modes}), so a coupler built at $W^*$
+converts at most $4s(1-s) = \qty{93}{\percent}$ and leaves \qty{-11.6}{\dB} unconverted
+before any error (\qty{-8.6}{\dB} at \qty{280}{\nm}; Fig.~\ref{fig:fields}c). $W^*$ lies
+1.4 to \qty{12}{\nm} above $\pmw$ for $W_a \geq \qty{320}{\nm}$ and 21 to \qty{26}{\nm} at
+\qty{280}{\nm} (Fig.~\ref{fig:fields}b), because the coupling weakens as the bus widens: with the detuning measured
 on the fields removed, the scans of step (ii) give a $\dn_\mathrm{min}$ that falls
 monotonically with $W_m$ in every design, and Eq.~\eqref{eq:split} then has its minimum at
 $W^* \approx \pmw - \dn_\mathrm{min}\,(\partial\dn_\mathrm{min}/\partial W_m)/S_m^2$,
@@ -313,8 +336,9 @@ detuning from $W^*$ at every $\Delta W$, is not affected.
 Equal isolated indices come closer: $\pmw$ lies 0.5 to \qty{1.2}{\nm}
 (\TE{0}$\to$\TE{1}) and 2.1 to \qty{3.0}{\nm} (\TE{0}$\to$\TE{2}) above $\isow$ for
 $W_a \geq \qty{320}{\nm}$ (3.7 and \qty{2.8}{\nm} below it at \qty{280}{\nm}). Still, built
-at $\isow$ these couplers keep 80 to \qty{94}{\percent} (\TE{0}$\to$\TE{1}) and only 60 to
-\qty{70}{\percent} (\TE{0}$\to$\TE{2}) of their tolerance (Table~\ref{tab:robust}).
+at $\isow$, the couplers with $W_a \geq \qty{320}{\nm}$ keep 80 to \qty{94}{\percent}
+(\TE{0}$\to$\TE{1}) and only 60 to \qty{70}{\percent} (\TE{0}$\to$\TE{2}) of their
+tolerance (Table~\ref{tab:robust}).
 
 
 \begin{table}[t]
@@ -357,7 +381,7 @@ A bus error alone is tolerated within \qty{20}{\percent} of the uniform toleranc
 better, and $\pm\qty{10}{\nm}$ of silicon thickness leaves at most \qty{-16.7}{\dB}
 (\TE{0}$\to$\TE{1}) and \qty{-15.3}{\dB} (\TE{0}$\to$\TE{2}) unconverted.
 
-\paragraph{Is it a two-mode coupler?}
+\paragraph{Limits of the two-mode picture.}
 The two single-waveguide modes leave at most \qty{0.35}{\percent} of a supermode's $|E|^2$
 unexplained at $W_a = \qty{480}{\nm}$, \qty{2.8}{\percent} at 320 and \qty{7.6}{\percent}
 at \qty{280}{\nm}. All guided modes of both waveguides remove only part of it (at
@@ -423,11 +447,12 @@ quarters of the tolerance, and $\pm\qty{10}{\nm}$ of thickness is harmless. Belo
 \qty{360}{\nm} the waveguides' modes overlap so much that a mode expansion with abrupt
 junctions leaves \qty{-15}{\dB} unconverted at \qty{320}{\nm}, and at \qty{280}{\nm} bends
 need about \qty{10}{\um} radius: the best balance lies near 320 to \qty{360}{\nm}. The bus
-width must come from the field-based even mixture, not from the minimum supermode
-splitting (1.4 to \qty{26}{\nm} too wide) or equal isolated indices (30 to
-\qty{40}{\percent} of the \TE{0}$\to$\TE{2} tolerance lost). Open questions are a
-propagation simulation with the S-bends, which decides the junction floor, and the
-crosstalk of a full multiplexer.
+belongs where the fields show an even mixture of the two waveguide modes. The minimum
+supermode splitting puts it 1.4 to \qty{26}{\nm} too wide, and equal isolated indices
+lose 30 to \qty{40}{\percent} of the \TE{0}$\to$\TE{2} tolerance for
+$W_a \geq \qty{320}{\nm}$. A propagation
+simulation with the S-bends is still needed to fix the junction floor, as is a study of
+the crosstalk of a full multiplexer.
 
 {\footnotesize
 \bibliographystyle{unsrtnat}
