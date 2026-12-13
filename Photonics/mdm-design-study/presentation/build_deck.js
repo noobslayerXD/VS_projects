@@ -172,7 +172,7 @@ async function main() {
   });
   s.addNotes(
     "Mode-division multiplexing sends separate channels on separate spatial modes, and on a silicon chip " +
-    "those modes are usually made with asymmetric directional couplers. The pictures on the right are " +
+    "those modes can be made with cascaded asymmetric directional couplers. The pictures on the right are " +
     "EMode solutions of one of my couplers: the access waveguide's mode, the bus mode, and the two " +
     "supermodes they form together. My question is how wide the access waveguide should be. It sounds like " +
     "a detail, but it decides how much fabrication error the coupler survives, and that is what I want to " +
@@ -192,7 +192,7 @@ async function main() {
     { text: "A lithography or etch bias moves every wall by ΔW/2, so both widths change by ΔW and the coupler is " +
       "detuned by ", options: {} },
     ...sub("(S_m − S_a)·ΔW."), { text: "", options: { breakLine: true } },
-    { text: "I call a coupler tolerant to ±ΔW when at most 3 % of the light (−15 dB) stays in the access waveguide.",
+    { text: "I call a coupler tolerant to ±ΔW when at most 3.2 % of the light (−15 dB) stays in the access waveguide.",
       options: {} },
   ], { x: 4.35, y: 5.05, w: 8.38, h: 1.95, fontSize: 15, paraSpaceAfter: 8, objectName: "explanation" });
   s.addNotes(
@@ -200,7 +200,7 @@ async function main() {
     "into a higher mode of a wider bus. That only works while the two effective indices are equal. The " +
     "problem is fabrication. An etch bias moves every sidewall, so both waveguides get wider or narrower by " +
     "the same amount, but their indices do not move at the same rate, S_a and S_m. The difference detunes the " +
-    "coupler. As a criterion I use minus 15 dB unconverted, so 3 percent of the light left behind, and the " +
+    "coupler. As a criterion I use minus 15 dB unconverted, so about 3 percent of the light left behind, and the " +
     "tolerance is the largest width error that still meets it.");
 
   // -------------------------------------------------------- 3. the trade-off
@@ -285,7 +285,8 @@ async function main() {
     "goes up more than six times. On the right the sensitivity mismatch: it also goes up, but only a " +
     "little over two times. Below 320 nm something nice happens: the access sensitivity stops growing, so " +
     "the mismatch even drops while the coupling keeps rising. The TE0 to TE2 coupler behaves the same way; " +
-    "its wide bus makes the mismatch larger, so it is always a bit worse.");
+    "its wide bus makes the mismatch larger and its coupling is 14 to 19 percent weaker, so it is always a " +
+    "bit worse.");
 
   // -------------------------------------------------------------- 6. tolerance
   s = pres.addSlide({ masterName: "Content" });
@@ -350,8 +351,8 @@ async function main() {
     legend: true, objectName: "cband TE2" });
   text(s, [
     ...sub(`Over the band the TE1 coupler still gains, from ±${f1(c1[i(480)])} to ±${f1(c1[i(320)])} nm. The TE2 ` +
-      `couplers from 320 to 480 nm keep ±${c2[i(360)].toFixed(1)} to ±${c2[i(320)].toFixed(2)} nm, because they already lose ` +
-      "about −15 dB at 1530 nm with no width error."), { text: "", options: { breakLine: true } },
+      `couplers from 320 to 480 nm keep ±${c2[i(360)].toFixed(1)} to ±${c2[i(320)].toFixed(2)} nm, because at 1530 nm they ` +
+      "already leave about −15 dB unconverted with no width error."), { text: "", options: { breakLine: true } },
     { text: `An error of the access width alone leaves ${pct(Math.min(...accessOnly))} to ` +
       `${pct(Math.max(...accessOnly))} % of the tolerance; ±10 nm of silicon thickness never reaches −15 dB.`,
       options: {} },
@@ -382,14 +383,15 @@ async function main() {
   s.addTable(rows, { x: 7.85, y: 1.95, w: 4.88, colW: [0.95, 2.18, 1.75], fontFace: "Calibri", fontSize: 14,
     color: INK, border: { type: "solid", pt: 0.75, color: "D9D5E2" }, rowH: 0.42, valign: "middle",
     objectName: "overlap table" });
-  text(s, [{ text: "The expansion launches the access mode into the coupler section and keeps every mode, with " +
+  text(s, [{ text: "The expansion launches the access mode into the coupler section and keeps all ten solved modes, with " +
     "abrupt junctions. Real S-bends lie between that and a gradual entry, which only a propagation simulation " +
     "with the bends can settle.", options: {} }],
   { x: 7.85, y: 4.3, w: 4.88, h: 2.2, fontSize: 15, objectName: "floor notes" });
   s.addNotes(
-    "There is a catch. The two-mode coupled-mode theory assumes the two waveguide modes are independent. " +
+    "There is a catch. The two-mode coupled-mode theory assumes the two waveguide modes are independent and " +
+    "keep their shape. " +
     "As the access narrows they overlap more and more, the field overlap goes from 0.06 to 0.34. So I ran a " +
-    "check that does not use the two-mode formula: a mode expansion with every mode of the coupler section. " +
+    "check that does not use the two-mode formula: a mode expansion with all ten modes of the coupler section. " +
     "At 480 nm it agrees with the formula. But at 320 nm it already leaves minus 15 dB unconverted with no " +
     "error at all, and minus 10 dB at 280. Part of that comes from the abrupt junctions in the expansion, " +
     "so the real number depends on the S-bends. And at 280 nm the bends themselves start to lose light.");
@@ -417,8 +419,8 @@ async function main() {
     "factor 2.6 to 2.7 from 480 to 320 nm, because the coupling grows faster than the sensitivity mismatch. " +
     "Narrower than that, the coupler stops being a clean two-mode device and the bends start to lose " +
     "light, so I would choose 320 to 360 nm. And the bus should be placed where the supermodes are an even " +
-    "mixture. What is still open is a full propagation simulation with the S-bends, and a broadband " +
-    "design for the TE0 to TE2 stage. Thank you.");
+    "mixture. What is still open is a full propagation simulation with the S-bends, a broadband design " +
+    "for the TE0 to TE2 stage, and the crosstalk of a complete multiplexer. Thank you.");
 
   await pres.writeFile({ fileName: OUT });
   const JSZip = require("jszip");
