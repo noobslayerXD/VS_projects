@@ -233,7 +233,7 @@ async function main() {
 
   // ------------------------------------------------------------- 4. the method
   s = pres.addSlide({ masterName: "Content" });
-  s.addText(sub("I read the phase matching off the mode fields: how evenly each supermode mixes the two waveguide modes"),
+  s.addText(sub("Phase matching is where each supermode is half access mode, half bus mode"),
     { placeholder: "title" });
   const iw = 3.55, ih = 3.55 * 660 / 2141, iy = 2.45;
   const xs = [0.6, 4.88, 9.18];
@@ -251,12 +251,12 @@ async function main() {
       align: "center", valign: "middle", objectName: "op b" });
   text(s, [
     { text: `Access share of this supermode: s = ${D.share_400.upper.toFixed(2)}. `, options: {} },
-    { text: "An even mixture, s = ½, means phase matching, so the bus width where s = ½ is the design: ", options: {} },
+    { text: "An even mix, s = ½, means phase matching, so the bus width where s = ½ is the design: ", options: {} },
     ...sub("W_pm."),
   ], { x: 0.6, y: 4.3, w: 12.1, h: 0.9, fontSize: 18, objectName: "share" });
   caption(s, "EMode2D 1.0.8, 10 nm grid · single waveguides 240–1700 nm · bus-width scans through the anticrossing · " +
     "width errors up to ±20 nm · couplers rebuilt at W_pm and solved with width, single-waveguide, thickness and " +
-    "wavelength errors · a mode expansion over all modes of the section · grid check at 20, 10 and 5 nm",
+    "wavelength errors · a mode expansion over the ten solved modes of the section · grid check at 20, 10 and 5 nm",
     { x: 0.6, y: 5.85, w: 12.1, h: 0.9, fontSize: 14, objectName: "pipeline" });
   s.addNotes(
     "Everything comes from 2D mode solves in EMode. The step I want to show is this one. I solve the " +
@@ -269,8 +269,8 @@ async function main() {
 
   // ------------------------------------------------------ 5. coupling vs mismatch
   s = pres.addSlide({ masterName: "Content" });
-  s.addText(sub(`From 480 to 320 nm the coupling grows ${(k[i(320)] / k[i(480)]).toFixed(1)}-fold, the ` +
-    `sensitivity mismatch only ${(mm[i(320)] / mm[i(480)]).toFixed(1)}-fold`), { placeholder: "title" });
+  s.addText(sub(`From 480 to 320 nm the coupling grows ${(k[i(320)] / k[i(480)]).toFixed(1)} times, the ` +
+    `sensitivity mismatch only ${(mm[i(320)] / mm[i(480)]).toFixed(1)} times`), { placeholder: "title" });
   lineChart(s, { x: 0.45, y: 1.75, w: 6.2, h: 4.4, title: "Coupling coefficient κ (µm⁻¹)",
     series: [ser("TE₀→TE₁", D.kappa["TE0-TE1"]), ser("TE₀→TE₂", D.kappa["TE0-TE2"])],
     colors: [TE1, TE2], yMin: 0, yMax: 0.4, yStep: 0.1, legend: true, objectName: "kappa chart" });
