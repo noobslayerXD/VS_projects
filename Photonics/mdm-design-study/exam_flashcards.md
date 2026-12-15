@@ -254,9 +254,11 @@ the crosstalk of a full multiplexer, and in the end fabricating and measuring th
 - [ ] Why TE polarisation, 1550 nm and 220 nm silicon?
 <details><summary>Answer</summary>
 
-220 nm silicon-on-insulator is the standard platform. 1550 nm is the middle of the telecom
-C-band. Dai et al. showed the TM case, and this study treats TE. With oxide above and below, the
-vertical symmetry keeps TE and TM modes from mixing.
+220 nm silicon-on-insulator is the standard platform, and it is normally used with TE: TE modes
+are better confined in the thin layer, and standard grating couplers are made for TE. 1550 nm is
+the middle of the telecom C-band. Dai et al. showed the TM case, and this study treats TE. With
+oxide above and below, the vertical symmetry keeps TE and TM modes from mixing. That symmetry is
+why TE can be studied **alone**; it is not the reason TE is better.
 
 </details>
 
@@ -267,5 +269,168 @@ Answer honestly and consistently with your AI declaration. Be ready to explain e
 step in your own words: (i) single waveguides → n(W) and S; (ii) bus-width scans → W*,
 Δn_min, L_c; (iii) the same with width errors → index model; (iv) bend solver; then the
 mode-field fit → s and W_pm, the designs at W_pm with errors, and the mode expansion.
+
+</details>
+
+---
+
+## Part 4: say it right (from mock exam 1)
+
+Each of these went wrong at least once in a run-through. Say the answer out loud until it comes
+without thinking.
+
+- [ ] Slide 7: which bus width is up to 26 nm too wide?
+<details><summary>Answer</summary>
+
+**W\***, the splitting minimum: 1.4 to 12 nm too wide for W_a ≥ 320 nm, 21 to 26 nm at 280 nm.
+At W\* the 320 nm TE1 coupler converts at most 93 % (−11.6 dB). Phase matching, **W_pm**, is the
+design, and it sits only 0.5 to 3 nm above W_iso.
+
+</details>
+
+- [ ] What sets the bus **width**, and what sets the coupler **length**?
+<details><summary>Answer</summary>
+
+**Width:** both supermodes 50/50 (half access, half bus). That is phase matching, W_pm.
+**Length:** the supermodes half a wavelength apart, L_c = λ/(2Δn_s). Then all the light is in
+the bus.
+
+</details>
+
+- [ ] Give the main result in one sentence.
+<details><summary>Answer</summary>
+
+From **480 to 320 nm** access, the tolerance rises from ±3.1 to ±8.0 nm (TE1) and from ±1.9 to
+±5.3 nm (TE2), because the coupling grows 6.4 times and the mismatch only 2.3 times. 280 nm is a
+separate point, not the main result.
+
+</details>
+
+- [ ] What is the 2.6 nm?
+<details><summary>Answer</summary>
+
+Measured linewidth uniformity across a 200 mm wafer (Selvaraja et al.). Under 2 nm chip to chip,
+under 0.6 nm within a chip, and a systematic process bias comes on top. It is the measured
+spread, not a guess that could be smaller.
+
+</details>
+
+- [ ] Does 280 nm fail?
+<details><summary>Answer</summary>
+
+It fails **in this check**: the mode expansion with abrupt junctions leaves about −10 dB.
+In reality it is **uncertain**: S-bends could lower that floor. The S-bend caveat belongs to the
+**floor**, not to bend loss. Bend loss is real (0.99 dB at 3 µm, 0.21 dB at 5 µm) but a 10 µm
+bend fixes it (0.003 dB) at the cost of chip area.
+
+</details>
+
+- [ ] Over the C-band, where does TE1 stay above 2.6 nm?
+<details><summary>Answer</summary>
+
+Only at **W_a ≤ 320 nm**: ±4.6 nm at 320, ±8.3 nm at 280. At 360 nm it is ±2.0 nm, below
+2.6 nm.
+
+</details>
+
+- [ ] Does the gap stay the same under a uniform width error?
+<details><summary>Answer</summary>
+
+No. Both waveguides grow by ΔW, half on each side, so the gap **shrinks by ΔW**. That changes the
+coupling by 4 to 8 % per 10 nm for a narrow access.
+
+</details>
+
+- [ ] What does "first order" mean in Table 1?
+<details><summary>Answer</summary>
+
+The tolerance from the formula, Eq. 3: ΔW_tol ≈ 0.18 Δn_min/|S_a − S_m|. It is the analytical
+estimate next to the simulated columns ("index" and "fields"). It has nothing to do with TE1.
+
+</details>
+
+- [ ] Are the TE1 and TE2 couplers matched to each other?
+<details><summary>Answer</summary>
+
+No. Each bus mode is matched to the access TE0 of its own coupler. At W_a = 400 nm the TE1 bus is
+837 nm and the TE2 bus 1276 nm.
+
+</details>
+
+---
+
+## Part 5: related course topics
+
+The course catalogue says the oral "includes discussion of the report and related topics". These
+are the course topics closest to your project. Answer briefly, then link back to the project.
+
+- [ ] Why silicon-on-insulator? What about silicon nitride?
+<details><summary>Answer</summary>
+
+Silicon (n ≈ 3.48) against oxide (1.44) is a high index contrast. It confines light tightly, so
+bends are small and circuits compact, and it is made in CMOS fabs. The price: the modes are very
+sensitive to width errors, which is the problem this study treats. Silicon nitride (n ≈ 2.0) has
+a weaker contrast: more tolerant and lower loss, but larger bends and a larger chip.
+
+</details>
+
+- [ ] Where does propagation loss in a silicon waveguide come from?
+<details><summary>Answer</summary>
+
+Mainly scattering from sidewall roughness (strong because of the high contrast), radiation in
+tight bends, and leakage into the substrate when the mode reaches through the buried oxide.
+Silicon barely absorbs at 1550 nm, because the photon energy is below its 1.12 eV bandgap.
+A narrow waveguide has more field at its walls, so it scatters more per length (listed as a
+limitation in the report); over a coupler under 10 µm long this is small.
+
+</details>
+
+- [ ] How are the waveguides made, and where do width errors come from?
+<details><summary>Answer</summary>
+
+Lithography (193 nm deep-UV in Selvaraja et al.) patterns the resist, dry etching transfers the
+pattern into the 220 nm silicon on buried oxide, and oxide is deposited on top. Width varies with
+exposure and etch across the wafer (2.6 nm). Thickness varies with the SOI wafer itself, which you
+tested at ±10 nm.
+
+</details>
+
+- [ ] How does MDM fit into a communication system?
+<details><summary>Answer</summary>
+
+Each mode carries its own channel, so one waveguide carries several times the data, and each mode
+can also carry many wavelengths (WDM). It needs a multiplexer at the start (cascaded ADCs) and a
+demultiplexer at the end (the same couplers in reverse). Crosstalk between modes limits it.
+Use: short links in data centres and on-chip interconnects.
+
+</details>
+
+- [ ] How does light get on and off the chip?
+<details><summary>Answer</summary>
+
+Grating couplers from the top (easy to test, but they depend on wavelength and polarisation and
+are usually made for TE) or edge couplers at the chip side (broadband, but they need a polished
+facet and careful alignment). The modes are usually converted back to TE0 on the chip before
+light leaves it.
+
+</details>
+
+- [ ] What does temperature do to your coupler?
+<details><summary>Answer</summary>
+
+Not studied. Silicon's index changes by about 1.8 × 10⁻⁴ per kelvin. Both waveguides are silicon,
+so both indices shift almost equally and phase matching changes much less than the indices
+themselves. Say that it is unchecked.
+
+</details>
+
+- [ ] If asked about lasers, modulators or detectors
+<details><summary>Answer</summary>
+
+- **Lasers:** silicon has an indirect bandgap and emits light poorly, so lasers are III–V (InP)
+  and are added by hybrid or heterogeneous integration.
+- **Modulators:** in silicon, free carriers in a PN junction change the index (plasma
+  dispersion), usually in a Mach–Zehnder or a ring.
+- **Detectors:** silicon is transparent at 1550 nm, so detectors use germanium grown on silicon.
 
 </details>
