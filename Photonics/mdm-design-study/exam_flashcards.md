@@ -357,6 +357,24 @@ No. Each bus mode is matched to the access TE0 of its own coupler. At W_a = 400 
 
 </details>
 
+- [ ] Slide 4: phase matching against the usual methods, in one sentence
+<details><summary>Answer</summary>
+
+Phase matching is where each supermode is 50/50, half access and half bus. The usual shortcuts
+are equal isolated indices (W_iso, the textbook way) or the splitting minimum (W\*). The 50/50
+split is **your** method, not the book's.
+
+</details>
+
+- [ ] Why does the sensitivity mismatch drop again at 280 nm?
+<details><summary>Answer</summary>
+
+At 280 nm most of the access mode is already in the oxide, so its index stops reacting more to
+width: S_a = 4.62 × 10⁻³/nm at 320 and 4.66 at 280. The coupling keeps growing, so at 280 nm the
+ratio is 4.6 times that at 480 nm. If you can't say this, leave the remark out of the talk.
+
+</details>
+
 ---
 
 ## Part 5: related course topics
